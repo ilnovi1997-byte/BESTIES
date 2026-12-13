@@ -117,6 +117,8 @@ function purgeExpiredPending(db) {
         redeemedBy: item.redeemedBy,
         owedBy: item.owedBy,
         redeemedAt: item.redeemedAt,
+        proposedDate: item.proposedDate || null,
+        proposedTime: item.proposedTime || null,
         completedAt: now,
         status: 'expired'
       });
@@ -220,7 +222,7 @@ app.get('/api/state', authMiddleware, async (req, res) => {
 
 app.post('/api/redeem', authMiddleware, async (req, res) => {
   try {
-    const { user, couponId } = req.body;
+    const { user, couponId, proposedDate, proposedTime, note } = req.body;
     if (!['Alessio', 'Federica'].includes(user)) {
       return res.status(400).json({ error: 'Utente non valido' });
     }
@@ -250,7 +252,17 @@ app.post('/api/redeem', authMiddleware, async (req, res) => {
 
     const targetUser = user === 'Alessio' ? 'Federica' : 'Alessio';
     const expireHours = Number(coupon.expireHours) || 0;
-    const expiresAt = expireHours > 0 ? now + (expireHours * 60 * 60 * 1000) : null;
+
+    // Se è proposta una data futura, la scadenza parte dalla data/ora proposta (o da now se oggi/senza data)
+    let baseTimeForExpiry = now;
+    if (proposedDate) {
+      const timeStr = proposedTime && /^\d{2}:\d{2}$/.test(proposedTime) ? proposedTime : '23:59';
+      const parsedTs = new Date(`${proposedDate}T${timeStr}:00`).getTime();
+      if (!Number.isNaN(parsedTs) && parsedTs > now) {
+        baseTimeForExpiry = parsedTs;
+      }
+    }
+    const expiresAt = expireHours > 0 ? baseTimeForExpiry + (expireHours * 60 * 60 * 1000) : null;
 
     const pendingItem = {
       id: 'p_' + now,
@@ -262,12 +274,51 @@ app.post('/api/redeem', authMiddleware, async (req, res) => {
       redeemedBy: user,
       owedBy: targetUser,
       redeemedAt: now,
+      proposedDate: proposedDate || null,
+      proposedTime: proposedTime || null,
+      note: (note || '').trim(),
+      dateStatus: proposedDate ? 'proposed' : 'unscheduled', // proposed | accepted | unscheduled
       expiresAt
     };
 
     db.pending.unshift(pendingItem);
     await writeDB(db);
     res.json({ ok: true, pendingItem });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Aggiorna o conferma/contropropone la data di un coupon in sospeso
+app.post('/api/pending/:id/schedule', authMiddleware, async (req, res) => {
+  try {
+    const { proposedDate, proposedTime, note, action } = req.body;
+    const db = await readDB();
+    const item = db.pending.find(p => p.id === req.params.id);
+
+    if (!item) {
+      return res.status(404).json({ error: 'Coupon in sospeso non trovato' });
+    }
+
+    if (action === 'accept') {
+      item.dateStatus = 'accepted';
+    } else if (proposedDate) {
+      item.proposedDate = proposedDate;
+      item.proposedTime = proposedTime || null;
+      if (note !== undefined) item.note = note.trim();
+      item.dateStatus = 'proposed';
+
+      const coupon = db.coupons.find(c => c.id === item.couponId);
+      const expireHours = coupon ? Number(coupon.expireHours) || 0 : 0;
+      const now = Date.now();
+      const timeStr = proposedTime && /^\d{2}:\d{2}$/.test(proposedTime) ? proposedTime : '23:59';
+      const parsedTs = new Date(`${proposedDate}T${timeStr}:00`).getTime();
+      const baseTs = (!Number.isNaN(parsedTs) && parsedTs > now) ? parsedTs : now;
+      item.expiresAt = expireHours > 0 ? baseTs + (expireHours * 60 * 60 * 1000) : null;
+    }
+
+    await writeDB(db);
+    res.json({ ok: true, pendingItem: item });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -299,6 +350,8 @@ app.post('/api/complete', authMiddleware, async (req, res) => {
       redeemedBy: item.redeemedBy,
       owedBy: item.owedBy,
       redeemedAt: item.redeemedAt,
+      proposedDate: item.proposedDate || null,
+      proposedTime: item.proposedTime || null,
       completedAt: now,
       confirmedBy: user,
       status: 'completed'

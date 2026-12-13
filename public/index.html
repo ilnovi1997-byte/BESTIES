@@ -45,7 +45,7 @@
       <!-- PENDING BANNER -->
       <section id="pending-section" class="pending-box hidden">
         <div class="section-header-inline">
-          <h3>In sospeso</h3>
+          <h3>In sospeso & Proposte</h3>
           <span id="pending-count" class="pill-warn">0</span>
         </div>
         <div id="pending-list" class="stack-list"></div>
@@ -58,13 +58,39 @@
           <span class="muted-small" id="available-summary"></span>
         </div>
 
-        <!-- CATEGORY FILTER PILLS -->
         <div id="category-filters" class="filter-bar"></div>
-
         <div id="coupons-grid" class="coupons-grid"></div>
       </section>
 
-      <!-- TAB 2: CREATE -->
+      <!-- TAB 2: CALENDAR -->
+      <section id="tab-calendar" class="tab-panel hidden">
+        <div class="card calendar-card">
+          <div class="cal-header">
+            <button type="button" id="cal-prev-btn" class="icon-btn" title="Mese precedente">‹</button>
+            <h3 id="cal-month-title" style="text-transform: capitalize;">Mese Anno</h3>
+            <button type="button" id="cal-next-btn" class="icon-btn" title="Mese successivo">›</button>
+          </div>
+
+          <div class="cal-weekdays">
+            <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
+          </div>
+          <div id="cal-days-grid" class="cal-days-grid"></div>
+
+          <div class="cal-legend">
+            <span><i class="dot dot-proposed"></i> Proposta / In sospeso</span>
+            <span><i class="dot dot-accepted"></i> Data confermata</span>
+            <span><i class="dot dot-done"></i> Completato</span>
+          </div>
+        </div>
+
+        <div class="section-header-inline" style="margin-top: 18px;">
+          <h3 id="cal-selected-title">Eventi del giorno</h3>
+          <button type="button" id="cal-propose-day-btn" class="ghost-btn" style="font-size: 12px;">+ Proponi per questo giorno</button>
+        </div>
+        <div id="cal-day-events" class="stack-list"></div>
+      </section>
+
+      <!-- TAB 3: CREATE -->
       <section id="tab-create" class="tab-panel hidden">
         <div class="card">
           <h3>Nuovo Coupon Personalizzato</h3>
@@ -122,7 +148,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: HISTORY -->
+      <!-- TAB 4: HISTORY -->
       <section id="tab-history" class="tab-panel hidden">
         <div class="stats-row">
           <div class="stat-box">
@@ -142,12 +168,63 @@
 
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="coupons">Coupon</button>
+      <button class="nav-btn" data-tab="calendar">Calendario</button>
       <button class="nav-btn" data-tab="create">+ Nuovo</button>
       <button class="nav-btn" data-tab="history">Storico</button>
     </nav>
   </div>
 
-  <!-- EDIT MODAL -->
+  <!-- REDEEM & PROPOSE DATE MODAL -->
+  <div id="redeem-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header-inline">
+        <h3 id="redeem-modal-heading">Riscatta Coupon</h3>
+        <button type="button" id="close-redeem-btn" class="icon-btn">✕</button>
+      </div>
+      <p id="redeem-coupon-preview" class="muted-small" style="margin-bottom: 14px;"></p>
+
+      <form id="redeem-form">
+        <input type="hidden" id="r-coupon-id" />
+        <input type="hidden" id="r-pending-id" />
+
+        <!-- Se aperto dal calendario senza coupon selezionato -->
+        <div class="form-group hidden" id="r-coupon-select-group">
+          <label for="r-coupon-select">Scegli il coupon disponibile *</label>
+          <select id="r-coupon-select"></select>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group" style="flex: 1.3;">
+            <label for="r-date">Data proposta (opzionale)</label>
+            <input type="date" id="r-date" />
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label for="r-time">Ora (opzionale)</label>
+            <input type="time" id="r-time" />
+          </div>
+        </div>
+
+        <div class="quick-dates">
+          <button type="button" class="chip-btn" data-offset="0">Oggi</button>
+          <button type="button" class="chip-btn" data-offset="1">Domani</button>
+          <button type="button" class="chip-btn" data-offset="weekend">Questo weekend</button>
+          <button type="button" class="chip-btn" data-offset="clear">Senza data</button>
+        </div>
+
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="r-note">Messaggio / Dettagli (opzionale)</label>
+          <input type="text" id="r-note" placeholder="Es. Cena alle 20:30 al posto solito?" />
+        </div>
+
+        <div class="row-2" style="margin-top: 14px;">
+          <button type="button" id="cancel-redeem-btn" class="ghost-btn" style="flex: 1; padding: 11px;">Annulla</button>
+          <button type="submit" id="submit-redeem-btn" class="primary-btn" style="flex: 2; margin-top: 0;">Invia richiesta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT COUPON MODAL -->
   <div id="edit-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="section-header-inline">

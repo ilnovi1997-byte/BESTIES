@@ -22,6 +22,8 @@
   --cool-text: #686963;
   --danger: #9e2a2b;
   --danger-bg: #fae8e8;
+  --blue-bg: #e6eff7;
+  --blue-text: #1e4e79;
 }
 
 body {
@@ -95,6 +97,8 @@ body {
 input[type="text"],
 input[type="password"],
 input[type="number"],
+input[type="date"],
+input[type="time"],
 textarea,
 select {
   width: 100%;
@@ -138,7 +142,7 @@ input:focus, textarea:focus, select:focus {
 
 /* APP LAYOUT */
 #app-screen {
-  padding-bottom: 82px;
+  padding-bottom: 84px;
 }
 
 .topbar {
@@ -184,6 +188,7 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
+  gap: 8px;
 }
 
 .muted-small {
@@ -256,17 +261,37 @@ input:focus, textarea:focus, select:focus {
   gap: 8px;
 }
 
-.pending-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-
 .pending-meta {
   font-size: 12px;
   color: var(--muted);
   margin-top: 2px;
+}
+
+.proposed-date-box {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--blue-bg);
+  color: var(--blue-text);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.proposed-date-box.accepted {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.pending-note {
+  font-size: 12px;
+  color: var(--text);
+  font-style: italic;
+  margin-top: 4px;
 }
 
 .pending-expiry {
@@ -283,16 +308,28 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   gap: 8px;
   margin-top: 2px;
+  flex-wrap: wrap;
 }
 
 .confirm-btn {
   background: var(--accent);
   color: #fff;
   border: none;
-  padding: 8px 14px;
+  padding: 8px 13px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.small-action-btn {
+  background: #ffffff;
+  border: 1px solid currentColor;
+  color: inherit;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -303,6 +340,149 @@ input:focus, textarea:focus, select:focus {
   font-size: 12px;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* CALENDAR */
+.calendar-card {
+  padding: 16px;
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.cal-header .icon-btn {
+  font-size: 22px;
+  padding: 2px 10px;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.cal-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-day {
+  aspect-ratio: 1 / 1;
+  border: 1px solid transparent;
+  background: #faf9f6;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  color: var(--text);
+}
+
+.cal-day.empty {
+  background: transparent;
+  cursor: default;
+}
+
+.cal-day.today {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.cal-day.selected {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 3px;
+  height: 6px;
+}
+
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.dot-proposed {
+  background: #d98a16;
+}
+
+.dot-accepted {
+  background: #2b7a4b;
+}
+
+.dot-done {
+  background: #7c7e78;
+}
+
+.cal-day.selected .dot-proposed {
+  background: #ffd166;
+}
+
+.cal-day.selected .dot-accepted {
+  background: #80ed99;
+}
+
+.cal-day.selected .dot-done {
+  background: #d8d8d8;
+}
+
+.cal-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.cal-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* QUICK DATE CHIPS */
+.quick-dates {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-btn {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  border-color: var(--accent);
 }
 
 /* COUPON CARDS */
@@ -581,18 +761,18 @@ input:focus, textarea:focus, select:focus {
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 8px 10px;
-  gap: 8px;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 8px 8px;
+  gap: 6px;
   z-index: 20;
 }
 
 .nav-btn {
   background: transparent;
   border: none;
-  padding: 10px;
+  padding: 10px 4px;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
@@ -615,4 +795,5 @@ input:focus, textarea:focus, select:focus {
   font-size: 13px;
   z-index: 50;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  text-align: center;
 }

@@ -1,7 +1,31 @@
+function toISODate(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatReadableDate(isoStr, timeStr) {
+  if (!isoStr) return '';
+  const [y, m, d] = isoStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const formatted = dt.toLocaleDateString('it-IT', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short'
+  });
+  return timeStr ? `${formatted} alle ${timeStr}` : formatted;
+}
+
+const todayObj = new Date();
+
 let state = {
   user: localStorage.getItem('besties_user') || null,
   pin: localStorage.getItem('besties_pin') || null,
   selectedCategory: 'Tutte',
+  calYear: todayObj.getFullYear(),
+  calMonth: todayObj.getMonth(),
+  calSelectedDate: toISODate(todayObj),
   db: null
 };
 
@@ -14,7 +38,7 @@ function showToast(msg) {
   const toast = document.getElementById('toast');
   toast.textContent = msg;
   toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 2600);
+  setTimeout(() => toast.classList.add('hidden'), 2800);
 }
 
 async function api(url, options = {}) {
@@ -87,6 +111,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     const target = btn.dataset.tab;
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
     document.getElementById(`tab-${target}`).classList.remove('hidden');
+    if (target === 'calendar') renderCalendar();
   });
 });
 
@@ -116,6 +141,19 @@ async function loadState() {
   render();
 }
 
+function getReadyCouponsForUser() {
+  if (!state.db || !state.user) return [];
+  const { coupons, usageState, pending } = state.db;
+  const now = Date.now();
+  return coupons.filter(c => {
+    if (c.assignedTo !== 'both' && c.assignedTo !== state.user) return false;
+    const isPending = pending.some(p => p.couponId === c.id && p.redeemedBy === state.user);
+    const lastUsed = usageState[state.user]?.[c.id] || 0;
+    const remainingMs = lastUsed ? (lastUsed + c.cooldownDays * 86400000 - now) : 0;
+    return !isPending && remainingMs <= 0;
+  });
+}
+
 function render() {
   if (!state.db || !state.user) return;
   const { coupons, usageState, pending, history } = state.db;
@@ -135,27 +173,52 @@ function render() {
       const isOwedByMe = item.owedBy === state.user;
       const expiryHtml = item.expiresAt
         ? `<div class="pending-expiry" data-pending-expires="${item.expiresAt}">Scade tra ${formatRemaining(item.expiresAt - Date.now())}</div>`
-        : `<div class="pending-meta">Nessuna scadenza</div>`;
+        : '';
+
+      let scheduleHtml = '';
+      if (item.proposedDate) {
+        const isAccepted = item.dateStatus === 'accepted';
+        const dateLabel = formatReadableDate(item.proposedDate, item.proposedTime);
+        scheduleHtml = `
+          <div class="proposed-date-box ${isAccepted ? 'accepted' : ''}">
+            <span>📅 ${isAccepted ? 'Data confermata:' : 'Data proposta:'} ${dateLabel}</span>
+            <div style="display:flex; gap:6px;">
+              ${!isAccepted && isOwedByMe
+                ? `<button type="button" class="small-action-btn" onclick="acceptProposedDate('${item.id}')">Accetta</button>`
+                : ''}
+              <button type="button" class="small-action-btn" onclick="openRescheduleModal('${item.id}')">Cambia data</button>
+            </div>
+          </div>
+        `;
+      } else {
+        scheduleHtml = `
+          <div class="proposed-date-box">
+            <span>📅 Nessuna data fissata</span>
+            <button type="button" class="small-action-btn" onclick="openRescheduleModal('${item.id}')">Fissa data</button>
+          </div>
+        `;
+      }
+
+      const noteHtml = item.note ? `<div class="pending-note">“${item.note}”</div>` : '';
 
       return `
         <div class="pending-item">
-          <div class="pending-top">
-            <div>
-              <strong>${item.emoji} ${item.title}</strong>
-              <div class="pending-meta">
-                ${isOwedByMe
-                  ? `Attivato da <strong>${item.redeemedBy}</strong> • Tocca a te onorarlo!`
-                  : `Hai attivato questo coupon verso <strong>${item.owedBy}</strong>`}
-                (${formatDate(item.redeemedAt)})
-              </div>
-              ${expiryHtml}
+          <div>
+            <strong>${item.emoji} ${item.title}</strong>
+            <div class="pending-meta">
+              ${isOwedByMe
+                ? `Attivato da <strong>${item.redeemedBy}</strong> • Tocca a te onorarlo!`
+                : `Hai attivato questo coupon verso <strong>${item.owedBy}</strong>`}
             </div>
+            ${scheduleHtml}
+            ${noteHtml}
+            ${expiryHtml}
           </div>
           <div class="pending-actions">
             ${isOwedByMe
               ? `<button class="confirm-btn" onclick="completePending('${item.id}')">Segna come fatto ✓</button><span></span>`
               : `<span class="status-badge status-pending">In attesa di ${item.owedBy}</span>
-                 <button class="cancel-link-btn" onclick="cancelPending('${item.id}')">Annulla attivazione</button>`}
+                 <button class="cancel-link-btn" onclick="cancelPending('${item.id}')">Annulla</button>`}
           </div>
         </div>
       `;
@@ -181,14 +244,7 @@ function render() {
     : myCoupons.filter(c => (c.category || 'Generale') === state.selectedCategory);
 
   const now = Date.now();
-  let readyCount = 0;
-
-  myCoupons.forEach(c => {
-    const isPending = pending.some(p => p.couponId === c.id && p.redeemedBy === state.user);
-    const lastUsed = usageState[state.user]?.[c.id] || 0;
-    const remainingMs = lastUsed ? (lastUsed + c.cooldownDays * 86400000 - now) : 0;
-    if (!isPending && remainingMs <= 0) readyCount++;
-  });
+  const readyCount = getReadyCouponsForUser().length;
 
   const grid = document.getElementById('coupons-grid');
   grid.innerHTML = filteredCoupons.map(c => {
@@ -209,7 +265,7 @@ function render() {
       btnHtml = `<button class="redeem-btn" disabled>In ricarica</button>`;
     } else {
       statusHtml = `<span class="status-badge status-ready">Disponibile</span>`;
-      btnHtml = `<button class="redeem-btn" onclick="redeemCoupon('${c.id}')">Riscatta</button>`;
+      btnHtml = `<button class="redeem-btn" onclick="openRedeemModal('${c.id}')">Riscatta</button>`;
     }
 
     const expireLabel = Number(c.expireHours) > 0 ? `Scade in ${c.expireHours}h` : 'Nessuna scadenza';
@@ -252,14 +308,15 @@ function render() {
   } else {
     historyList.innerHTML = history.map(h => {
       const isExpired = h.status === 'expired';
+      const propInfo = h.proposedDate ? ` • Data: ${formatReadableDate(h.proposedDate, h.proposedTime)}` : '';
       return `
         <div class="history-item">
           <div>
             <div class="history-title">${h.emoji} ${h.title}</div>
             <div class="history-sub">
               ${isExpired
-                ? `Attivato da <strong>${h.redeemedBy}</strong> • Non utilizzato entro la scadenza`
-                : `Usato da <strong>${h.redeemedBy}</strong> (onorato da ${h.owedBy})`}
+                ? `Attivato da <strong>${h.redeemedBy}</strong> • Scaduto${propInfo}`
+                : `Usato da <strong>${h.redeemedBy}</strong> (onorato da ${h.owedBy})${propInfo}`}
             </div>
           </div>
           <div style="text-align:right;">
@@ -270,24 +327,327 @@ function render() {
       `;
     }).join('');
   }
+
+  renderCalendar();
 }
 
-window.setCategory = function(cat) {
-  state.selectedCategory = cat;
-  render();
+// ================= CALENDAR LOGIC =================
+function getAllCalendarEvents() {
+  if (!state.db) return [];
+  const events = [];
+
+  for (const p of state.db.pending) {
+    if (p.proposedDate) {
+      events.push({
+        date: p.proposedDate,
+        time: p.proposedTime,
+        type: p.dateStatus === 'accepted' ? 'accepted' : 'proposed',
+        emoji: p.emoji,
+        title: p.title,
+        redeemedBy: p.redeemedBy,
+        owedBy: p.owedBy,
+        note: p.note,
+        pendingId: p.id
+      });
+    }
+  }
+
+  for (const h of state.db.history) {
+    if (h.status !== 'expired') {
+      const dateStr = h.proposedDate || toISODate(new Date(h.completedAt));
+      events.push({
+        date: dateStr,
+        time: h.proposedTime || null,
+        type: 'done',
+        emoji: h.emoji,
+        title: h.title,
+        redeemedBy: h.redeemedBy,
+        owedBy: h.owedBy
+      });
+    }
+  }
+
+  return events;
+}
+
+function renderCalendar() {
+  if (!state.db) return;
+  const year = state.calYear;
+  const month = state.calMonth;
+
+  const monthTitle = new Date(year, month, 1).toLocaleDateString('it-IT', {
+    month: 'long',
+    year: 'numeric'
+  });
+  document.getElementById('cal-month-title').textContent = monthTitle;
+
+  const firstDay = new Date(year, month, 1);
+  // Lun=0 ... Dom=6
+  const startOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayISO = toISODate(new Date());
+
+  const events = getAllCalendarEvents();
+  const eventsByDate = {};
+  events.forEach(ev => {
+    if (!eventsByDate[ev.date]) eventsByDate[ev.date] = [];
+    eventsByDate[ev.date].push(ev);
+  });
+
+  const grid = document.getElementById('cal-days-grid');
+  let cellsHtml = '';
+
+  for (let i = 0; i < startOffset; i++) {
+    cellsHtml += `<div class="cal-day empty"></div>`;
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayEvents = eventsByDate[iso] || [];
+    const isToday = iso === todayISO;
+    const isSelected = iso === state.calSelectedDate;
+
+    const dotsHtml = dayEvents.slice(0, 3).map(ev => `<i class="dot dot-${ev.type}"></i>`).join('');
+
+    cellsHtml += `
+      <button type="button" class="cal-day ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''}" onclick="selectCalendarDay('${iso}')">
+        <span>${d}</span>
+        <div class="cal-dots">${dotsHtml}</div>
+      </button>
+    `;
+  }
+
+  grid.innerHTML = cellsHtml;
+
+  // Render selected day details
+  const selectedLabel = formatReadableDate(state.calSelectedDate, null);
+  document.getElementById('cal-selected-title').textContent = `Giorno: ${selectedLabel}`;
+
+  const selectedEvents = eventsByDate[state.calSelectedDate] || [];
+  const listEl = document.getElementById('cal-day-events');
+
+  if (selectedEvents.length === 0) {
+    listEl.innerHTML = `<p class="muted-small">Nessun coupon programmato per questa data.</p>`;
+  } else {
+    listEl.innerHTML = selectedEvents.map(ev => {
+      let badgeHtml = '';
+      if (ev.type === 'proposed') {
+        badgeHtml = `<span class="status-badge status-pending">Proposto</span>`;
+      } else if (ev.type === 'accepted') {
+        badgeHtml = `<span class="status-badge status-ready">Confermato ✓</span>`;
+      } else {
+        badgeHtml = `<span class="status-badge status-cool">Completato</span>`;
+      }
+
+      const canAccept = ev.type === 'proposed' && ev.owedBy === state.user && ev.pendingId;
+
+      return `
+        <div class="history-item">
+          <div>
+            <div class="history-title">${ev.emoji} ${ev.title} ${ev.time ? `• ${ev.time}` : ''}</div>
+            <div class="history-sub">
+              Di <strong>${ev.redeemedBy}</strong> (verso ${ev.owedBy})
+              ${ev.note ? `<br/><em>“${ev.note}”</em>` : ''}
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+            ${badgeHtml}
+            ${canAccept
+              ? `<button type="button" class="confirm-btn" style="padding:5px 10px; font-size:12px;" onclick="acceptProposedDate('${ev.pendingId}')">Conferma data</button>`
+              : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+window.selectCalendarDay = function(iso) {
+  state.calSelectedDate = iso;
+  renderCalendar();
 };
 
-window.redeemCoupon = async function(couponId) {
+document.getElementById('cal-prev-btn').addEventListener('click', () => {
+  state.calMonth--;
+  if (state.calMonth < 0) {
+    state.calMonth = 11;
+    state.calYear--;
+  }
+  renderCalendar();
+});
+
+document.getElementById('cal-next-btn').addEventListener('click', () => {
+  state.calMonth++;
+  if (state.calMonth > 11) {
+    state.calMonth = 0;
+    state.calYear++;
+  }
+  renderCalendar();
+});
+
+document.getElementById('cal-propose-day-btn').addEventListener('click', () => {
+  openRedeemFromCalendar(state.calSelectedDate);
+});
+
+// ================= REDEEM / SCHEDULE MODAL =================
+const redeemModal = document.getElementById('redeem-modal');
+
+window.openRedeemModal = function(couponId) {
+  const c = state.db.coupons.find(item => item.id === couponId);
+  if (!c) return;
+
+  document.getElementById('redeem-modal-heading').textContent = 'Riscatta & Proponi Data';
+  document.getElementById('redeem-coupon-preview').textContent = `${c.emoji} ${c.title}`;
+  document.getElementById('redeem-coupon-preview').classList.remove('hidden');
+  document.getElementById('r-coupon-select-group').classList.add('hidden');
+
+  document.getElementById('r-coupon-id').value = c.id;
+  document.getElementById('r-pending-id').value = '';
+  document.getElementById('r-date').value = toISODate(new Date());
+  document.getElementById('r-time').value = '';
+  document.getElementById('r-note').value = '';
+  document.getElementById('submit-redeem-btn').textContent = 'Attiva Coupon';
+
+  redeemModal.classList.remove('hidden');
+};
+
+function openRedeemFromCalendar(preselectedISO) {
+  const ready = getReadyCouponsForUser();
+  if (ready.length === 0) {
+    showToast('Non hai coupon disponibili al momento (tutti in ricarica o attivi).');
+    return;
+  }
+
+  document.getElementById('redeem-modal-heading').textContent = 'Proponi Coupon nel Calendario';
+  document.getElementById('redeem-coupon-preview').classList.add('hidden');
+  document.getElementById('r-coupon-select-group').classList.remove('hidden');
+
+  const select = document.getElementById('r-coupon-select');
+  select.innerHTML = ready.map(c => `<option value="${c.id}">${c.emoji} ${c.title}</option>`).join('');
+
+  document.getElementById('r-coupon-id').value = '';
+  document.getElementById('r-pending-id').value = '';
+  document.getElementById('r-date').value = preselectedISO || toISODate(new Date());
+  document.getElementById('r-time').value = '';
+  document.getElementById('r-note').value = '';
+  document.getElementById('submit-redeem-btn').textContent = 'Proponi Data & Attiva';
+
+  redeemModal.classList.remove('hidden');
+}
+
+window.openRescheduleModal = function(pendingId) {
+  const item = state.db.pending.find(p => p.id === pendingId);
+  if (!item) return;
+
+  document.getElementById('redeem-modal-heading').textContent = 'Fissa o Cambia Data';
+  document.getElementById('redeem-coupon-preview').textContent = `${item.emoji} ${item.title}`;
+  document.getElementById('redeem-coupon-preview').classList.remove('hidden');
+  document.getElementById('r-coupon-select-group').classList.add('hidden');
+
+  document.getElementById('r-coupon-id').value = item.couponId;
+  document.getElementById('r-pending-id').value = item.id;
+  document.getElementById('r-date').value = item.proposedDate || toISODate(new Date());
+  document.getElementById('r-time').value = item.proposedTime || '';
+  document.getElementById('r-note').value = item.note || '';
+  document.getElementById('submit-redeem-btn').textContent = 'Salva Data';
+
+  redeemModal.classList.remove('hidden');
+};
+
+function closeRedeemModal() {
+  redeemModal.classList.add('hidden');
+}
+
+document.getElementById('close-redeem-btn').addEventListener('click', closeRedeemModal);
+document.getElementById('cancel-redeem-btn').addEventListener('click', closeRedeemModal);
+
+document.querySelectorAll('.chip-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const offset = btn.dataset.offset;
+    const dateInput = document.getElementById('r-date');
+    if (offset === 'clear') {
+      dateInput.value = '';
+      document.getElementById('r-time').value = '';
+      return;
+    }
+    const d = new Date();
+    if (offset === '1') {
+      d.setDate(d.getDate() + 1);
+    } else if (offset === 'weekend') {
+      const day = d.getDay();
+      const diff = day === 6 ? 0 : (6 - day);
+      d.setDate(d.getDate() + diff);
+    }
+    dateInput.value = toISODate(d);
+  });
+});
+
+document.getElementById('redeem-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pendingId = document.getElementById('r-pending-id').value;
+  const directCouponId = document.getElementById('r-coupon-id').value;
+  const selectCouponId = document.getElementById('r-coupon-select').value;
+  const couponId = directCouponId || selectCouponId;
+
+  const proposedDate = document.getElementById('r-date').value;
+  const proposedTime = document.getElementById('r-time').value;
+  const note = document.getElementById('r-note').value;
+
   try {
-    await api('/api/redeem', {
-      method: 'POST',
-      body: JSON.stringify({ user: state.user, couponId })
-    });
-    showToast('Coupon attivato! Avvisa l’altro 🎉');
+    if (pendingId) {
+      if (!proposedDate) {
+        showToast('Seleziona una data valida.');
+        return;
+      }
+      await api(`/api/pending/${pendingId}/schedule`, {
+        method: 'POST',
+        body: JSON.stringify({ proposedDate, proposedTime, note })
+      });
+      showToast('Data aggiornata nel calendario 📅');
+    } else {
+      await api('/api/redeem', {
+        method: 'POST',
+        body: JSON.stringify({
+          user: state.user,
+          couponId,
+          proposedDate,
+          proposedTime,
+          note
+        })
+      });
+      showToast(proposedDate ? 'Coupon attivato con data proposta 📅' : 'Coupon attivato! 🎉');
+    }
+
+    if (proposedDate) {
+      state.calSelectedDate = proposedDate;
+      const [y, m] = proposedDate.split('-').map(Number);
+      state.calYear = y;
+      state.calMonth = m - 1;
+    }
+
+    closeRedeemModal();
     await loadState();
   } catch (err) {
     showToast(err.message);
   }
+});
+
+window.acceptProposedDate = async function(pendingId) {
+  try {
+    await api(`/api/pending/${pendingId}/schedule`, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'accept' })
+    });
+    showToast('Data confermata! ✓');
+    await loadState();
+  } catch (err) {
+    showToast(err.message);
+  }
+};
+
+window.setCategory = function(cat) {
+  state.selectedCategory = cat;
+  render();
 };
 
 window.completePending = async function(pendingId) {

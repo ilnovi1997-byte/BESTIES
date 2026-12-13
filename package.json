@@ -1,7 +1,7 @@
 {
   "name": "besties-coupons",
-  "version": "1.2.0",
-  "description": "App coupon virtuali a ricarica per Alessio e Federica (categorie, scadenze, modifica)",
+  "version": "1.3.0",
+  "description": "App coupon virtuali a ricarica per Alessio e Federica con calendario e proposta date",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
