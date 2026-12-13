@@ -20,7 +20,9 @@ const DEFAULT_COUPONS = [
     emoji: '☕',
     title: 'Caffè o Colazione Offerta',
     description: 'Valido per un caffè, cappuccino o brioche al bar senza discutere su chi paga.',
+    category: 'Cibo & Drink',
     cooldownDays: 7,
+    expireHours: 48,
     assignedTo: 'both'
   },
   {
@@ -28,7 +30,9 @@ const DEFAULT_COUPONS = [
     emoji: '🎬',
     title: 'Diritto di Veto sul Film/Serie',
     description: 'Permette di bocciare istantaneamente la proposta dell’altro e scegliere cosa guardare.',
+    category: 'Tempo Libero',
     cooldownDays: 14,
+    expireHours: 24,
     assignedTo: 'both'
   },
   {
@@ -36,7 +40,9 @@ const DEFAULT_COUPONS = [
     emoji: '⏰',
     title: 'Jolly Anti-Ritardo (15 min)',
     description: 'Annulla qualsiasi lamentela o rimprovero per un ritardo fino a 15 minuti.',
+    category: 'Jolly & Salvavita',
     cooldownDays: 15,
+    expireHours: 12,
     assignedTo: 'both'
   },
   {
@@ -44,7 +50,9 @@ const DEFAULT_COUPONS = [
     emoji: '🍕',
     title: 'Scelta Assoluta del Ristorante',
     description: 'Oggi si mangia esattamente dove dico io, zero obiezioni.',
+    category: 'Cibo & Drink',
     cooldownDays: 21,
+    expireHours: 72,
     assignedTo: 'both'
   },
   {
@@ -52,7 +60,9 @@ const DEFAULT_COUPONS = [
     emoji: '🚗',
     title: 'Passaggio Chauffeur',
     description: 'Guida l’altro, inclusa la gestione della playlist in auto.',
+    category: 'Favori & Passaggi',
     cooldownDays: 30,
+    expireHours: 48,
     assignedTo: 'both'
   },
   {
@@ -60,7 +70,9 @@ const DEFAULT_COUPONS = [
     emoji: '🎟️',
     title: 'Uscita "No-Brain"',
     description: 'L’altro organizza interamente una serata o un’uscita (posto, orario, programma).',
+    category: 'Tempo Libero',
     cooldownDays: 45,
+    expireHours: 168,
     assignedTo: 'both'
   }
 ];
@@ -77,7 +89,50 @@ function getInitialData() {
   };
 }
 
+function normalizeDB(db) {
+  db.coupons = (db.coupons || []).map(c => ({
+    ...c,
+    category: c.category || 'Generale',
+    expireHours: c.expireHours !== undefined ? Number(c.expireHours) : 48
+  }));
+  db.usageState = db.usageState || { Alessio: {}, Federica: {} };
+  db.pending = db.pending || [];
+  db.history = db.history || [];
+  return db;
+}
+
+function purgeExpiredPending(db) {
+  const now = Date.now();
+  let changed = false;
+  const activePending = [];
+
+  for (const item of db.pending) {
+    if (item.expiresAt && now >= item.expiresAt) {
+      changed = true;
+      db.history.unshift({
+        id: 'h_exp_' + now + '_' + Math.random().toString(36).slice(2, 6),
+        couponId: item.couponId,
+        emoji: item.emoji,
+        title: item.title,
+        redeemedBy: item.redeemedBy,
+        owedBy: item.owedBy,
+        redeemedAt: item.redeemedAt,
+        completedAt: now,
+        status: 'expired'
+      });
+    } else {
+      activePending.push(item);
+    }
+  }
+
+  if (changed) {
+    db.pending = activePending;
+  }
+  return changed;
+}
+
 async function readDB() {
+  let db;
   if (UPSTASH_URL && UPSTASH_TOKEN) {
     const res = await fetch(`${UPSTASH_URL}/get/${REDIS_KEY}`, {
       headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
@@ -89,19 +144,23 @@ async function readDB() {
       await writeDB(initial);
       return initial;
     }
-    return JSON.parse(json.result);
+    db = normalizeDB(JSON.parse(json.result));
+  } else {
+    if (!fs.existsSync(path.dirname(DATA_FILE))) {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    }
+    if (!fs.existsSync(DATA_FILE)) {
+      const initial = getInitialData();
+      fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
+      return initial;
+    }
+    db = normalizeDB(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')));
   }
 
-  // Fallback locale su file JSON
-  if (!fs.existsSync(path.dirname(DATA_FILE))) {
-    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  if (purgeExpiredPending(db)) {
+    await writeDB(db);
   }
-  if (!fs.existsSync(DATA_FILE)) {
-    const initial = getInitialData();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
-    return initial;
-  }
-  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  return db;
 }
 
 async function writeDB(data) {
@@ -190,15 +249,20 @@ app.post('/api/redeem', authMiddleware, async (req, res) => {
     }
 
     const targetUser = user === 'Alessio' ? 'Federica' : 'Alessio';
+    const expireHours = Number(coupon.expireHours) || 0;
+    const expiresAt = expireHours > 0 ? now + (expireHours * 60 * 60 * 1000) : null;
+
     const pendingItem = {
       id: 'p_' + now,
       couponId: coupon.id,
       emoji: coupon.emoji,
       title: coupon.title,
       description: coupon.description,
+      category: coupon.category,
       redeemedBy: user,
       owedBy: targetUser,
-      redeemedAt: now
+      redeemedAt: now,
+      expiresAt
     };
 
     db.pending.unshift(pendingItem);
@@ -216,7 +280,7 @@ app.post('/api/complete', authMiddleware, async (req, res) => {
     const idx = db.pending.findIndex(p => p.id === pendingId);
 
     if (idx === -1) {
-      return res.status(404).json({ error: 'Richiesta non trovata' });
+      return res.status(404).json({ error: 'Richiesta non trovata o già scaduta' });
     }
 
     const item = db.pending[idx];
@@ -236,7 +300,8 @@ app.post('/api/complete', authMiddleware, async (req, res) => {
       owedBy: item.owedBy,
       redeemedAt: item.redeemedAt,
       completedAt: now,
-      confirmedBy: user
+      confirmedBy: user,
+      status: 'completed'
     });
 
     db.pending.splice(idx, 1);
@@ -247,9 +312,25 @@ app.post('/api/complete', authMiddleware, async (req, res) => {
   }
 });
 
+app.post('/api/cancel-pending', authMiddleware, async (req, res) => {
+  try {
+    const { pendingId } = req.body;
+    const db = await readDB();
+    const idx = db.pending.findIndex(p => p.id === pendingId);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Richiesta non trovata' });
+    }
+    db.pending.splice(idx, 1);
+    await writeDB(db);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/coupons', authMiddleware, async (req, res) => {
   try {
-    const { emoji, title, description, cooldownDays, assignedTo } = req.body;
+    const { emoji, title, description, category, cooldownDays, expireHours, assignedTo } = req.body;
     if (!title || !cooldownDays || cooldownDays < 1) {
       return res.status(400).json({ error: 'Compila titolo e giorni di ricarica validi' });
     }
@@ -260,7 +341,9 @@ app.post('/api/coupons', authMiddleware, async (req, res) => {
       emoji: (emoji || '🎁').trim(),
       title: title.trim(),
       description: (description || '').trim(),
+      category: (category || 'Generale').trim(),
       cooldownDays: Number(cooldownDays),
+      expireHours: expireHours !== '' && expireHours !== undefined ? Math.max(0, Number(expireHours)) : 48,
       assignedTo: ['Alessio', 'Federica', 'both'].includes(assignedTo) ? assignedTo : 'both'
     };
 
@@ -272,10 +355,46 @@ app.post('/api/coupons', authMiddleware, async (req, res) => {
   }
 });
 
+app.put('/api/coupons/:id', authMiddleware, async (req, res) => {
+  try {
+    const { emoji, title, description, category, cooldownDays, expireHours, assignedTo, resetCooldown } = req.body;
+    const db = await readDB();
+    const coupon = db.coupons.find(c => c.id === req.params.id);
+
+    if (!coupon) {
+      return res.status(404).json({ error: 'Coupon non trovato' });
+    }
+    if (!title || !cooldownDays || cooldownDays < 1) {
+      return res.status(400).json({ error: 'Titolo e giorni di ricarica obbligatori' });
+    }
+
+    coupon.emoji = (emoji || coupon.emoji).trim();
+    coupon.title = title.trim();
+    coupon.description = (description !== undefined ? description : coupon.description).trim();
+    coupon.category = (category || coupon.category || 'Generale').trim();
+    coupon.cooldownDays = Number(cooldownDays);
+    coupon.expireHours = expireHours !== '' && expireHours !== undefined ? Math.max(0, Number(expireHours)) : 0;
+    if (['Alessio', 'Federica', 'both'].includes(assignedTo)) {
+      coupon.assignedTo = assignedTo;
+    }
+
+    if (resetCooldown) {
+      if (db.usageState.Alessio) delete db.usageState.Alessio[coupon.id];
+      if (db.usageState.Federica) delete db.usageState.Federica[coupon.id];
+    }
+
+    await writeDB(db);
+    res.json({ ok: true, coupon });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/coupons/:id', authMiddleware, async (req, res) => {
   try {
     const db = await readDB();
     db.coupons = db.coupons.filter(c => c.id !== req.params.id);
+    db.pending = db.pending.filter(p => p.couponId !== req.params.id);
     await writeDB(db);
     res.json({ ok: true });
   } catch (err) {

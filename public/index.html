@@ -57,6 +57,10 @@
           <h3>I tuoi Coupon</h3>
           <span class="muted-small" id="available-summary"></span>
         </div>
+
+        <!-- CATEGORY FILTER PILLS -->
+        <div id="category-filters" class="filter-bar"></div>
+
         <div id="coupons-grid" class="coupons-grid"></div>
       </section>
 
@@ -64,10 +68,10 @@
       <section id="tab-create" class="tab-panel hidden">
         <div class="card">
           <h3>Nuovo Coupon Personalizzato</h3>
-          <p class="muted-small" style="margin-bottom: 14px;">Crea un nuovo buono e scegli ogni quanti giorni si ricarica.</p>
+          <p class="muted-small" style="margin-bottom: 14px;">Configura categoria, tempi di ricarica e scadenza dopo l'attivazione.</p>
           <form id="create-coupon-form">
             <div class="row-2">
-              <div class="form-group" style="flex: 0 0 84px;">
+              <div class="form-group" style="flex: 0 0 80px;">
                 <label for="c-emoji">Icona</label>
                 <input type="text" id="c-emoji" value="🎁" maxlength="4" />
               </div>
@@ -75,6 +79,17 @@
                 <label for="c-title">Titolo del coupon *</label>
                 <input type="text" id="c-title" placeholder="Es. Massaggio spalle 10 min" required />
               </div>
+            </div>
+
+            <div class="form-group">
+              <label for="c-category">Categoria</label>
+              <select id="c-category">
+                <option value="Cibo & Drink">Cibo & Drink</option>
+                <option value="Tempo Libero">Tempo Libero</option>
+                <option value="Jolly & Salvavita">Jolly & Salvavita</option>
+                <option value="Favori & Passaggi">Favori & Passaggi</option>
+                <option value="Speciale">Speciale</option>
+              </select>
             </div>
 
             <div class="form-group">
@@ -88,13 +103,18 @@
                 <input type="number" id="c-days" min="1" max="365" value="14" required />
               </div>
               <div class="form-group" style="flex: 1;">
-                <label for="c-assigned">Chi può usarlo?</label>
-                <select id="c-assigned">
-                  <option value="both">Entrambi</option>
-                  <option value="Alessio">Solo Alessio</option>
-                  <option value="Federica">Solo Federica</option>
-                </select>
+                <label for="c-expire">Scadenza uso (ore)</label>
+                <input type="number" id="c-expire" min="0" max="720" value="48" title="0 = nessuna scadenza" />
               </div>
+            </div>
+
+            <div class="form-group">
+              <label for="c-assigned">Chi può usarlo?</label>
+              <select id="c-assigned">
+                <option value="both">Entrambi</option>
+                <option value="Alessio">Solo Alessio</option>
+                <option value="Federica">Solo Federica</option>
+              </select>
             </div>
 
             <button type="submit" class="primary-btn">Aggiungi Coupon</button>
@@ -107,15 +127,15 @@
         <div class="stats-row">
           <div class="stat-box">
             <span class="stat-num" id="stat-alessio">0</span>
-            <span class="stat-label">Usati da Alessio</span>
+            <span class="stat-label">Onorati ad Alessio</span>
           </div>
           <div class="stat-box">
             <span class="stat-num" id="stat-federica">0</span>
-            <span class="stat-label">Usati da Federica</span>
+            <span class="stat-label">Onorati a Federica</span>
           </div>
         </div>
 
-        <h3 style="margin: 18px 0 10px;">Cronologia riscatti</h3>
+        <h3 style="margin: 18px 0 10px;">Cronologia riscatti & scadenze</h3>
         <div id="history-list" class="stack-list"></div>
       </section>
     </main>
@@ -125,6 +145,76 @@
       <button class="nav-btn" data-tab="create">+ Nuovo</button>
       <button class="nav-btn" data-tab="history">Storico</button>
     </nav>
+  </div>
+
+  <!-- EDIT MODAL -->
+  <div id="edit-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="section-header-inline">
+        <h3>Modifica Coupon</h3>
+        <button type="button" id="close-edit-btn" class="icon-btn">✕</button>
+      </div>
+      <form id="edit-coupon-form">
+        <input type="hidden" id="e-id" />
+        <div class="row-2">
+          <div class="form-group" style="flex: 0 0 80px;">
+            <label for="e-emoji">Icona</label>
+            <input type="text" id="e-emoji" maxlength="4" />
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label for="e-title">Titolo *</label>
+            <input type="text" id="e-title" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="e-category">Categoria</label>
+          <select id="e-category">
+            <option value="Cibo & Drink">Cibo & Drink</option>
+            <option value="Tempo Libero">Tempo Libero</option>
+            <option value="Jolly & Salvavita">Jolly & Salvavita</option>
+            <option value="Favori & Passaggi">Favori & Passaggi</option>
+            <option value="Speciale">Speciale</option>
+            <option value="Generale">Generale</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="e-desc">Descrizione</label>
+          <textarea id="e-desc" rows="2"></textarea>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group" style="flex: 1;">
+            <label for="e-days">Ricarica (giorni) *</label>
+            <input type="number" id="e-days" min="1" max="365" required />
+          </div>
+          <div class="form-group" style="flex: 1;">
+            <label for="e-expire">Scadenza uso (ore)</label>
+            <input type="number" id="e-expire" min="0" max="720" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="e-assigned">Assegnato a</label>
+          <select id="e-assigned">
+            <option value="both">Entrambi</option>
+            <option value="Alessio">Solo Alessio</option>
+            <option value="Federica">Solo Federica</option>
+          </select>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="e-reset" />
+          <span>Azzera timer di ricarica (rendi subito disponibile)</span>
+        </label>
+
+        <div class="row-2" style="margin-top: 14px;">
+          <button type="button" id="cancel-edit-btn" class="ghost-btn" style="flex: 1; padding: 11px;">Annulla</button>
+          <button type="submit" class="primary-btn" style="flex: 2; margin-top: 0;">Salva modifiche</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

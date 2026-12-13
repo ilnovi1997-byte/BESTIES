@@ -21,6 +21,7 @@
   --cool-bg: #ecebe6;
   --cool-text: #686963;
   --danger: #9e2a2b;
+  --danger-bg: #fae8e8;
 }
 
 body {
@@ -80,20 +81,24 @@ body {
 }
 
 .form-group {
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .form-group label {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   color: var(--text);
 }
 
-input, textarea, select {
+input[type="text"],
+input[type="password"],
+input[type="number"],
+textarea,
+select {
   width: 100%;
-  padding: 11px 12px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   font-size: 15px;
@@ -122,11 +127,6 @@ input:focus, textarea:focus, select:focus {
   font-weight: 600;
   border-radius: 10px;
   cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.user-btn:active {
-  opacity: 0.85;
 }
 
 .error-msg {
@@ -138,13 +138,13 @@ input:focus, textarea:focus, select:focus {
 
 /* APP LAYOUT */
 #app-screen {
-  padding-bottom: 78px;
+  padding-bottom: 82px;
 }
 
 .topbar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: 16px 18px;
+  padding: 14px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -191,6 +191,38 @@ input:focus, textarea:focus, select:focus {
   color: var(--muted);
 }
 
+/* FILTER BAR */
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-pill {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 /* PENDING */
 .pending-box {
   background: var(--warn-bg);
@@ -234,18 +266,43 @@ input:focus, textarea:focus, select:focus {
 .pending-meta {
   font-size: 12px;
   color: var(--muted);
+  margin-top: 2px;
+}
+
+.pending-expiry {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pending-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 .confirm-btn {
   background: var(--accent);
   color: #fff;
   border: none;
-  padding: 9px 12px;
+  padding: 8px 14px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  align-self: flex-end;
+}
+
+.cancel-link-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* COUPON CARDS */
@@ -259,16 +316,15 @@ input:focus, textarea:focus, select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 16px;
+  padding: 15px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  position: relative;
 }
 
 .coupon-card.cooldown {
   background: #f8f7f3;
-  opacity: 0.86;
+  opacity: 0.88;
 }
 
 .coupon-head {
@@ -278,7 +334,7 @@ input:focus, textarea:focus, select:focus {
 }
 
 .coupon-emoji {
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1;
   background: var(--surface-alt);
   width: 46px;
@@ -294,6 +350,17 @@ input:focus, textarea:focus, select:focus {
   flex: 1;
 }
 
+.category-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-alt);
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
 .coupon-title {
   font-size: 16px;
   font-weight: 700;
@@ -306,13 +373,38 @@ input:focus, textarea:focus, select:focus {
   line-height: 1.4;
 }
 
+.coupon-rules {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.card-actions-top {
+  display: flex;
+  gap: 4px;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.icon-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
 .coupon-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-top: 1px dashed var(--border);
   padding-top: 10px;
-  margin-top: 2px;
   gap: 10px;
 }
 
@@ -331,6 +423,11 @@ input:focus, textarea:focus, select:focus {
 .status-pending {
   background: var(--warn-bg);
   color: var(--warn-text);
+}
+
+.status-expired {
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .status-cool {
@@ -356,16 +453,7 @@ input:focus, textarea:focus, select:focus {
   cursor: not-allowed;
 }
 
-.delete-coupon-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 16px;
-  cursor: pointer;
-  padding: 2px 6px;
-}
-
-/* CREATE FORM */
+/* CREATE & MODAL */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -389,6 +477,42 @@ input:focus, textarea:focus, select:focus {
   font-weight: 600;
   cursor: pointer;
   margin-top: 4px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 20, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+
+.modal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  width: 100%;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  width: 16px;
+  height: 16px;
 }
 
 /* HISTORY & STATS */
@@ -460,6 +584,7 @@ input:focus, textarea:focus, select:focus {
   grid-template-columns: repeat(3, 1fr);
   padding: 8px 10px;
   gap: 8px;
+  z-index: 20;
 }
 
 .nav-btn {
