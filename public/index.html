@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Alessio & Federica • Coupon</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="screen">
+    <div class="login-card">
+      <div class="badge-top">EDIZIONE PRIVATA</div>
+      <h1>Alessio & Federica</h1>
+      <p class="subtitle">Portafoglio coupon condiviso a ricarica</p>
+
+      <div class="form-group">
+        <label for="pin-input">PIN di accesso</label>
+        <input type="password" id="pin-input" inputmode="numeric" maxlength="8" placeholder="Inserisci PIN" />
+      </div>
+
+      <div class="form-group">
+        <label>Chi sta accedendo?</label>
+        <div class="user-selector">
+          <button type="button" class="user-btn" data-user="Alessio">Sono Alessio</button>
+          <button type="button" class="user-btn" data-user="Federica">Sono Federica</button>
+        </div>
+      </div>
+
+      <p id="login-error" class="error-msg hidden"></p>
+    </div>
+  </div>
+
+  <!-- MAIN APP SCREEN -->
+  <div id="app-screen" class="screen hidden">
+    <header class="topbar">
+      <div>
+        <span class="topbar-label">Profilo attivo</span>
+        <h2 id="greeting-title">Ciao!</h2>
+      </div>
+      <button id="switch-user-btn" class="ghost-btn" title="Cambia utente">Cambia profilo</button>
+    </header>
+
+    <main class="content">
+      <!-- PENDING BANNER -->
+      <section id="pending-section" class="pending-box hidden">
+        <div class="section-header-inline">
+          <h3>In sospeso</h3>
+          <span id="pending-count" class="pill-warn">0</span>
+        </div>
+        <div id="pending-list" class="stack-list"></div>
+      </section>
+
+      <!-- TAB 1: COUPONS -->
+      <section id="tab-coupons" class="tab-panel active">
+        <div class="section-header-inline">
+          <h3>I tuoi Coupon</h3>
+          <span class="muted-small" id="available-summary"></span>
+        </div>
+        <div id="coupons-grid" class="coupons-grid"></div>
+      </section>
+
+      <!-- TAB 2: CREATE -->
+      <section id="tab-create" class="tab-panel hidden">
+        <div class="card">
+          <h3>Nuovo Coupon Personalizzato</h3>
+          <p class="muted-small" style="margin-bottom: 14px;">Crea un nuovo buono e scegli ogni quanti giorni si ricarica.</p>
+          <form id="create-coupon-form">
+            <div class="row-2">
+              <div class="form-group" style="flex: 0 0 84px;">
+                <label for="c-emoji">Icona</label>
+                <input type="text" id="c-emoji" value="🎁" maxlength="4" />
+              </div>
+              <div class="form-group" style="flex: 1;">
+                <label for="c-title">Titolo del coupon *</label>
+                <input type="text" id="c-title" placeholder="Es. Massaggio spalle 10 min" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="c-desc">Descrizione / Regole</label>
+              <textarea id="c-desc" rows="2" placeholder="Dettagli o condizioni d'uso..."></textarea>
+            </div>
+
+            <div class="row-2">
+              <div class="form-group" style="flex: 1;">
+                <label for="c-days">Ricarica (giorni) *</label>
+                <input type="number" id="c-days" min="1" max="365" value="14" required />
+              </div>
+              <div class="form-group" style="flex: 1;">
+                <label for="c-assigned">Chi può usarlo?</label>
+                <select id="c-assigned">
+                  <option value="both">Entrambi</option>
+                  <option value="Alessio">Solo Alessio</option>
+                  <option value="Federica">Solo Federica</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="primary-btn">Aggiungi Coupon</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: HISTORY -->
+      <section id="tab-history" class="tab-panel hidden">
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-num" id="stat-alessio">0</span>
+            <span class="stat-label">Usati da Alessio</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="stat-federica">0</span>
+            <span class="stat-label">Usati da Federica</span>
+          </div>
+        </div>
+
+        <h3 style="margin: 18px 0 10px;">Cronologia riscatti</h3>
+        <div id="history-list" class="stack-list"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="coupons">Coupon</button>
+      <button class="nav-btn" data-tab="create">+ Nuovo</button>
+      <button class="nav-btn" data-tab="history">Storico</button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
