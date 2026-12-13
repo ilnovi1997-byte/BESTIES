@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const webpush = require('web-push');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -85,7 +86,12 @@ function getInitialData() {
       Federica: {}
     },
     pending: [],
-    history: []
+    history: [],
+    pushSubscriptions: {
+      Alessio: [],
+      Federica: []
+    },
+    vapidKeys: null
   };
 }
 
@@ -98,6 +104,9 @@ function normalizeDB(db) {
   db.usageState = db.usageState || { Alessio: {}, Federica: {} };
   db.pending = db.pending || [];
   db.history = db.history || [];
+  db.pushSubscriptions = db.pushSubscriptions || { Alessio: [], Federica: [] };
+  if (!Array.isArray(db.pushSubscriptions.Alessio)) db.pushSubscriptions.Alessio = [];
+  if (!Array.isArray(db.pushSubscriptions.Federica)) db.pushSubscriptions.Federica = [];
   return db;
 }
 
@@ -185,6 +194,58 @@ async function writeDB(data) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
 }
 
+async function ensureVapidKeys(db) {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return {
+      publicKey: process.env.VAPID_PUBLIC_KEY,
+      privateKey: process.env.VAPID_PRIVATE_KEY
+    };
+  }
+  if (!db.vapidKeys || !db.vapidKeys.publicKey || !db.vapidKeys.privateKey) {
+    db.vapidKeys = webpush.generateVAPIDKeys();
+    await writeDB(db);
+  }
+  return db.vapidKeys;
+}
+
+async function sendWebPushToUser(db, targetUser, payloadObj) {
+  try {
+    const subs = db.pushSubscriptions?.[targetUser] || [];
+    if (subs.length === 0) return;
+
+    const vapid = await ensureVapidKeys(db);
+    webpush.setVapidDetails(
+      'mailto:besties@example.com',
+      vapid.publicKey,
+      vapid.privateKey
+    );
+
+    const payload = JSON.stringify(payloadObj);
+    const validSubs = [];
+    let removedAny = false;
+
+    for (const sub of subs) {
+      try {
+        await webpush.sendNotification(sub, payload);
+        validSubs.push(sub);
+      } catch (err) {
+        if (err.statusCode === 404 || err.statusCode === 410) {
+          removedAny = true;
+        } else {
+          validSubs.push(sub);
+        }
+      }
+    }
+
+    if (removedAny) {
+      db.pushSubscriptions[targetUser] = validSubs;
+      await writeDB(db);
+    }
+  } catch (err) {
+    console.error('Errore invio Web Push:', err.message);
+  }
+}
+
 function authMiddleware(req, res, next) {
   const pin = req.headers['x-app-pin'];
   if (pin !== APP_PIN) {
@@ -211,10 +272,60 @@ app.post('/api/login', (req, res) => {
   res.json({ ok: true, user });
 });
 
+app.get('/api/vapid-public-key', authMiddleware, async (req, res) => {
+  try {
+    const db = await readDB();
+    const vapid = await ensureVapidKeys(db);
+    res.json({ publicKey: vapid.publicKey });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/push/subscribe', authMiddleware, async (req, res) => {
+  try {
+    const { user, subscription } = req.body;
+    if (!['Alessio', 'Federica'].includes(user) || !subscription || !subscription.endpoint) {
+      return res.status(400).json({ error: 'Dati sottoscrizione push non validi' });
+    }
+    const db = await readDB();
+    await ensureVapidKeys(db);
+    const list = db.pushSubscriptions[user] || [];
+    const idx = list.findIndex(s => s.endpoint === subscription.endpoint);
+    if (idx === -1) {
+      list.push(subscription);
+    } else {
+      list[idx] = subscription;
+    }
+    db.pushSubscriptions[user] = list;
+    await writeDB(db);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/push/test', authMiddleware, async (req, res) => {
+  try {
+    const { user } = req.body;
+    const db = await readDB();
+    await sendWebPushToUser(db, user, {
+      title: '🔔 Notifiche attive!',
+      body: `Ciao ${user}, riceverai qui gli avvisi sui coupon.`,
+      url: '/'
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/state', authMiddleware, async (req, res) => {
   try {
     const db = await readDB();
-    res.json(db);
+    // Non esponiamo la chiave privata VAPID al client
+    const { vapidKeys, ...safeDb } = db;
+    res.json(safeDb);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -253,7 +364,6 @@ app.post('/api/redeem', authMiddleware, async (req, res) => {
     const targetUser = user === 'Alessio' ? 'Federica' : 'Alessio';
     const expireHours = Number(coupon.expireHours) || 0;
 
-    // Se è proposta una data futura, la scadenza parte dalla data/ora proposta (o da now se oggi/senza data)
     let baseTimeForExpiry = now;
     if (proposedDate) {
       const timeStr = proposedTime && /^\d{2}:\d{2}$/.test(proposedTime) ? proposedTime : '23:59';
@@ -277,22 +387,31 @@ app.post('/api/redeem', authMiddleware, async (req, res) => {
       proposedDate: proposedDate || null,
       proposedTime: proposedTime || null,
       note: (note || '').trim(),
-      dateStatus: proposedDate ? 'proposed' : 'unscheduled', // proposed | accepted | unscheduled
+      dateStatus: proposedDate ? 'proposed' : 'unscheduled',
       expiresAt
     };
 
     db.pending.unshift(pendingItem);
     await writeDB(db);
+
+    const dateSnippet = proposedDate
+      ? ` per il ${proposedDate}${proposedTime ? ' alle ' + proposedTime : ''}`
+      : '';
+    await sendWebPushToUser(db, targetUser, {
+      title: `${coupon.emoji} ${user} ha riscattato un coupon!`,
+      body: `${coupon.title}${dateSnippet}${pendingItem.note ? ' — "' + pendingItem.note + '"' : ''}`,
+      url: '/'
+    });
+
     res.json({ ok: true, pendingItem });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Aggiorna o conferma/contropropone la data di un coupon in sospeso
 app.post('/api/pending/:id/schedule', authMiddleware, async (req, res) => {
   try {
-    const { proposedDate, proposedTime, note, action } = req.body;
+    const { proposedDate, proposedTime, note, action, byUser } = req.body;
     const db = await readDB();
     const item = db.pending.find(p => p.id === req.params.id);
 
@@ -300,8 +419,17 @@ app.post('/api/pending/:id/schedule', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'Coupon in sospeso non trovato' });
     }
 
+    const sender = byUser || 'L’altro';
+    const recipient = sender === 'Alessio' ? 'Federica' : (sender === 'Federica' ? 'Alessio' : item.redeemedBy);
+
     if (action === 'accept') {
       item.dateStatus = 'accepted';
+      await writeDB(db);
+      await sendWebPushToUser(db, item.redeemedBy, {
+        title: `✅ Data confermata da ${sender}!`,
+        body: `${item.emoji} ${item.title} (${item.proposedDate}${item.proposedTime ? ' alle ' + item.proposedTime : ''})`,
+        url: '/'
+      });
     } else if (proposedDate) {
       item.proposedDate = proposedDate;
       item.proposedTime = proposedTime || null;
@@ -315,9 +443,15 @@ app.post('/api/pending/:id/schedule', authMiddleware, async (req, res) => {
       const parsedTs = new Date(`${proposedDate}T${timeStr}:00`).getTime();
       const baseTs = (!Number.isNaN(parsedTs) && parsedTs > now) ? parsedTs : now;
       item.expiresAt = expireHours > 0 ? baseTs + (expireHours * 60 * 60 * 1000) : null;
+
+      await writeDB(db);
+      await sendWebPushToUser(db, recipient, {
+        title: `📅 Nuova data proposta da ${sender}`,
+        body: `${item.emoji} ${item.title}: ${proposedDate}${proposedTime ? ' alle ' + proposedTime : ''}`,
+        url: '/'
+      });
     }
 
-    await writeDB(db);
     res.json({ ok: true, pendingItem: item });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -359,6 +493,13 @@ app.post('/api/complete', authMiddleware, async (req, res) => {
 
     db.pending.splice(idx, 1);
     await writeDB(db);
+
+    await sendWebPushToUser(db, item.redeemedBy, {
+      title: `🎉 Coupon onorato da ${user || item.owedBy}!`,
+      body: `${item.emoji} ${item.title} è stato completato. Il timer di ricarica è partito.`,
+      url: '/'
+    });
+
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

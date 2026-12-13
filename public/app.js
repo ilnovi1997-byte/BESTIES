@@ -17,6 +17,17 @@ function formatReadableDate(isoStr, timeStr) {
   return timeStr ? `${formatted} alle ${timeStr}` : formatted;
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
 const todayObj = new Date();
 
 let state = {
@@ -38,7 +49,7 @@ function showToast(msg) {
   const toast = document.getElementById('toast');
   toast.textContent = msg;
   toast.classList.remove('hidden');
-  setTimeout(() => toast.classList.add('hidden'), 2800);
+  setTimeout(() => toast.classList.add('hidden'), 3000);
 }
 
 async function api(url, options = {}) {
@@ -69,6 +80,109 @@ function logout() {
   loginScreen.classList.remove('hidden');
 }
 
+// ================= PWA & WEB PUSH =================
+let swRegistration = null;
+
+async function setupServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    try {
+      swRegistration = await navigator.serviceWorker.register('/sw.js');
+    } catch (err) {
+      console.warn('SW non registrato:', err);
+    }
+  }
+}
+
+async function updatePushUI() {
+  const btn = document.getElementById('push-toggle-btn');
+  const hintBox = document.getElementById('push-hint-box');
+  const hintText = document.getElementById('push-hint-text');
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    if (isIOS && !isStandalone) {
+      btn.textContent = '📲 Installa App';
+      hintText.innerHTML = 'Su iPhone: premi <strong>Condividi</strong> in basso e poi <strong>“Aggiungi alla schermata Home”</strong> per attivare le notifiche push.';
+      hintBox.classList.remove('hidden');
+    } else {
+      btn.classList.add('hidden');
+    }
+    return;
+  }
+
+  if (Notification.permission === 'granted') {
+    btn.textContent = '🔔 Notifiche ON';
+    btn.classList.add('push-active');
+    hintBox.classList.add('hidden');
+    // Sincronizza silenziosamente la sottoscrizione sul server
+    subscribeDevicePush(true).catch(() => {});
+  } else if (Notification.permission === 'denied') {
+    btn.textContent = '🔕 Bloccate';
+    btn.classList.remove('push-active');
+  } else {
+    btn.textContent = '🔔 Attiva notifiche';
+    btn.classList.remove('push-active');
+  }
+}
+
+async function subscribeDevicePush(silent = false) {
+  if (!swRegistration) await setupServiceWorker();
+  if (!swRegistration || !('PushManager' in window)) {
+    if (!silent) showToast('Notifiche push non supportate su questo browser. Su iPhone aggiungi prima alla schermata Home.');
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    if (!silent) showToast('Permesso notifiche non concesso.');
+    updatePushUI();
+    return;
+  }
+
+  const { publicKey } = await api('/api/vapid-public-key');
+  let sub = await swRegistration.pushManager.getSubscription();
+  if (!sub) {
+    sub = await swRegistration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey)
+    });
+  }
+
+  await api('/api/push/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({
+      user: state.user,
+      subscription: sub.toJSON()
+    })
+  });
+
+  if (!silent) {
+    await api('/api/push/test', {
+      method: 'POST',
+      body: JSON.stringify({ user: state.user })
+    });
+    showToast('Notifiche push attivate su questo dispositivo! 🔔');
+  }
+  updatePushUI();
+}
+
+document.getElementById('push-toggle-btn').addEventListener('click', () => {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isIOS && !isStandalone) {
+    showToast('Su iPhone tocca Condividi → Aggiungi alla schermata Home, poi apri l’app da lì.');
+    return;
+  }
+  subscribeDevicePush(false).catch(err => showToast(err.message));
+});
+
+document.getElementById('close-hint-btn').addEventListener('click', () => {
+  document.getElementById('push-hint-box').classList.add('hidden');
+});
+
+// ================= AUTH & NAV =================
 document.querySelectorAll('.user-btn').forEach(btn => {
   btn.addEventListener('click', async () => {
     const selectedUser = btn.dataset.user;
@@ -136,6 +250,16 @@ function formatDate(ts) {
   });
 }
 
+function buildWhatsAppUrl(item) {
+  const appUrl = window.location.origin;
+  const datePart = item.proposedDate
+    ? ` per ${formatReadableDate(item.proposedDate, item.proposedTime)}`
+    : '';
+  const notePart = item.note ? ` ("${item.note}")` : '';
+  const text = `${item.emoji} Ho appena attivato il coupon "${item.title}"${datePart}${notePart}! Apri l'app per confermare: ${appUrl}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
 async function loadState() {
   state.db = await api('/api/state');
   render();
@@ -200,6 +324,7 @@ function render() {
       }
 
       const noteHtml = item.note ? `<div class="pending-note">“${item.note}”</div>` : '';
+      const waHref = buildWhatsAppUrl(item);
 
       return `
         <div class="pending-item">
@@ -217,7 +342,10 @@ function render() {
           <div class="pending-actions">
             ${isOwedByMe
               ? `<button class="confirm-btn" onclick="completePending('${item.id}')">Segna come fatto ✓</button><span></span>`
-              : `<span class="status-badge status-pending">In attesa di ${item.owedBy}</span>
+              : `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                   <a href="${waHref}" target="_blank" rel="noopener" class="wa-btn">💬 Avvisa su WhatsApp</a>
+                   <span class="status-badge status-pending">In attesa</span>
+                 </div>
                  <button class="cancel-link-btn" onclick="cancelPending('${item.id}')">Annulla</button>`}
           </div>
         </div>
@@ -382,7 +510,6 @@ function renderCalendar() {
   document.getElementById('cal-month-title').textContent = monthTitle;
 
   const firstDay = new Date(year, month, 1);
-  // Lun=0 ... Dom=6
   const startOffset = (firstDay.getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const todayISO = toISODate(new Date());
@@ -419,7 +546,6 @@ function renderCalendar() {
 
   grid.innerHTML = cellsHtml;
 
-  // Render selected day details
   const selectedLabel = formatReadableDate(state.calSelectedDate, null);
   document.getElementById('cal-selected-title').textContent = `Giorno: ${selectedLabel}`;
 
@@ -601,7 +727,7 @@ document.getElementById('redeem-form').addEventListener('submit', async (e) => {
       }
       await api(`/api/pending/${pendingId}/schedule`, {
         method: 'POST',
-        body: JSON.stringify({ proposedDate, proposedTime, note })
+        body: JSON.stringify({ proposedDate, proposedTime, note, byUser: state.user })
       });
       showToast('Data aggiornata nel calendario 📅');
     } else {
@@ -636,7 +762,7 @@ window.acceptProposedDate = async function(pendingId) {
   try {
     await api(`/api/pending/${pendingId}/schedule`, {
       method: 'POST',
-      body: JSON.stringify({ action: 'accept' })
+      body: JSON.stringify({ action: 'accept', byUser: state.user })
     });
     showToast('Data confermata! ✓');
     await loadState();
@@ -808,9 +934,13 @@ setInterval(() => {
 async function initApp() {
   loginScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
+  await setupServiceWorker();
+  await updatePushUI();
   await loadState();
 }
 
 if (state.user && state.pin) {
   initApp().catch(() => logout());
+} else {
+  setupServiceWorker();
 }

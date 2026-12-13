@@ -1,12 +1,13 @@
 {
   "name": "besties-coupons",
-  "version": "1.3.0",
-  "description": "App coupon virtuali a ricarica per Alessio e Federica con calendario e proposta date",
+  "version": "1.4.0",
+  "description": "App coupon virtuali a ricarica per Alessio e Federica con PWA Web Push e tasto WhatsApp",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "web-push": "^3.6.7"
   }
 }

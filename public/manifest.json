@@ -1,0 +1,17 @@
+{
+  "name": "Alessio & Federica • Coupon",
+  "short_name": "Besties Coupon",
+  "description": "Portafoglio coupon condiviso a ricarica per Alessio e Federica",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f2ee",
+  "theme_color": "#2c3531",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

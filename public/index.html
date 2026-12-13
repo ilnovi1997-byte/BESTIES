@@ -3,6 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2c3531" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Besties Coupon" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Alessio & Federica • Coupon</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -38,10 +45,19 @@
         <span class="topbar-label">Profilo attivo</span>
         <h2 id="greeting-title">Ciao!</h2>
       </div>
-      <button id="switch-user-btn" class="ghost-btn" title="Cambia utente">Cambia profilo</button>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="push-toggle-btn" class="ghost-btn" title="Attiva notifiche sul dispositivo">🔔 Attiva notifiche</button>
+        <button id="switch-user-btn" class="ghost-btn" title="Cambia utente">Esci</button>
+      </div>
     </header>
 
     <main class="content">
+      <!-- PWA / PUSH HINT BANNER -->
+      <div id="push-hint-box" class="hint-banner hidden">
+        <span id="push-hint-text"></span>
+        <button type="button" id="close-hint-btn" class="icon-btn">✕</button>
+      </div>
+
       <!-- PENDING BANNER -->
       <section id="pending-section" class="pending-box hidden">
         <div class="section-header-inline">
@@ -187,7 +203,6 @@
         <input type="hidden" id="r-coupon-id" />
         <input type="hidden" id="r-pending-id" />
 
-        <!-- Se aperto dal calendario senza coupon selezionato -->
         <div class="form-group hidden" id="r-coupon-select-group">
           <label for="r-coupon-select">Scegli il coupon disponibile *</label>
           <select id="r-coupon-select"></select>
