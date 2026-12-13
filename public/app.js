@@ -1,3 +1,63 @@
+const BUILTIN_ICONS = [
+  {
+    group: 'Cibo & Drink',
+    icons: ['☕', '🥐', '🍕', '🍔', '🍣', '🍝', '🌮', '🍦', '🍰', '🍷', '🍹', '🍺', '🥂', '🍿']
+  },
+  {
+    group: 'Tempo Libero & Uscite',
+    icons: ['🎬', '🎟️', '🎮', '🎲', '🎵', '🎤', '🎧', '🎨', '📸', '🎳', '🏖️', '✈️', '🏕️', '🛍️']
+  },
+  {
+    group: 'Jolly & Salvavita',
+    icons: ['⏰', '🛡️', '🃏', '🆘', '🤫', '💤', '🔋', '🍀', '🎯', '⚡', '👑', '🏆', '🔥', '✨']
+  },
+  {
+    group: 'Favori, Relax & Regali',
+    icons: ['🎁', '🚗', '💆', '🧖', '🧹', '🍳', '🐕', '💐', '🧸', '💌', '🤝', '🫶', '🌟', '🎉']
+  }
+];
+
+function renderIconPicker(prefix) {
+  const container = document.getElementById(`${prefix}-icon-picker`);
+  const hiddenInput = document.getElementById(`${prefix}-emoji`);
+  const preview = document.getElementById(`${prefix}-emoji-preview`);
+  const trigger = document.getElementById(`${prefix}-emoji-trigger`);
+
+  if (!container || !hiddenInput || !preview || !trigger) return;
+
+  const currentVal = hiddenInput.value || '🎁';
+  preview.textContent = currentVal;
+
+  container.innerHTML = BUILTIN_ICONS.map(section => `
+    <div class="icon-group-label">${section.group}</div>
+    <div class="icon-grid">
+      ${section.icons.map(ic => `
+        <button type="button" class="icon-choice-btn ${ic === currentVal ? 'selected' : ''}" data-icon="${ic}">
+          ${ic}
+        </button>
+      `).join('')}
+    </div>
+  `).join('');
+
+  container.querySelectorAll('.icon-choice-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const chosen = btn.dataset.icon;
+      hiddenInput.value = chosen;
+      preview.textContent = chosen;
+      container.querySelectorAll('.icon-choice-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      container.classList.add('hidden');
+    });
+  });
+
+  if (!trigger.dataset.bound) {
+    trigger.dataset.bound = '1';
+    trigger.addEventListener('click', () => {
+      container.classList.toggle('hidden');
+    });
+  }
+}
+
 function toISODate(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -103,7 +163,7 @@ async function updatePushUI() {
 
   if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
     if (isIOS && !isStandalone) {
-      btn.textContent = '📲 Installa App';
+      btn.textContent = '📲 Installa';
       hintText.innerHTML = 'Su iPhone: premi <strong>Condividi</strong> in basso e poi <strong>“Aggiungi alla schermata Home”</strong> per attivare le notifiche push.';
       hintBox.classList.remove('hidden');
     } else {
@@ -113,16 +173,15 @@ async function updatePushUI() {
   }
 
   if (Notification.permission === 'granted') {
-    btn.textContent = '🔔 Notifiche ON';
+    btn.textContent = '🔔 ON';
     btn.classList.add('push-active');
     hintBox.classList.add('hidden');
-    // Sincronizza silenziosamente la sottoscrizione sul server
     subscribeDevicePush(true).catch(() => {});
   } else if (Notification.permission === 'denied') {
-    btn.textContent = '🔕 Bloccate';
+    btn.textContent = '🔕 OFF';
     btn.classList.remove('push-active');
   } else {
-    btn.textContent = '🔔 Attiva notifiche';
+    btn.textContent = '🔔 Notifiche';
     btn.classList.remove('push-active');
   }
 }
@@ -226,6 +285,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
     document.getElementById(`tab-${target}`).classList.remove('hidden');
     if (target === 'calendar') renderCalendar();
+    if (target === 'create') renderIconPicker('c');
   });
 });
 
@@ -283,6 +343,9 @@ function render() {
   const { coupons, usageState, pending, history } = state.db;
 
   document.getElementById('greeting-title').textContent = `Ciao, ${state.user}`;
+  const avatarEl = document.getElementById('active-avatar');
+  avatarEl.textContent = state.user.charAt(0).toUpperCase();
+  avatarEl.classList.toggle('is-federica', state.user === 'Federica');
 
   // Render Pending
   const pendingSection = document.getElementById('pending-section');
@@ -305,7 +368,7 @@ function render() {
         const dateLabel = formatReadableDate(item.proposedDate, item.proposedTime);
         scheduleHtml = `
           <div class="proposed-date-box ${isAccepted ? 'accepted' : ''}">
-            <span>📅 ${isAccepted ? 'Data confermata:' : 'Data proposta:'} ${dateLabel}</span>
+            <span>📅 ${isAccepted ? 'Confermata:' : 'Proposta:'} ${dateLabel}</span>
             <div style="display:flex; gap:6px;">
               ${!isAccepted && isOwedByMe
                 ? `<button type="button" class="small-action-btn" onclick="acceptProposedDate('${item.id}')">Accetta</button>`
@@ -323,7 +386,7 @@ function render() {
         `;
       }
 
-      const noteHtml = item.note ? `<div class="pending-note">“${item.note}”</div>` : '';
+      const noteHtml = item.note ? `<div class="pending-note">💬 “${item.note}”</div>` : '';
       const waHref = buildWhatsAppUrl(item);
 
       return `
@@ -332,7 +395,7 @@ function render() {
             <strong>${item.emoji} ${item.title}</strong>
             <div class="pending-meta">
               ${isOwedByMe
-                ? `Attivato da <strong>${item.redeemedBy}</strong> • Tocca a te onorarlo!`
+                ? `Riscattato da <strong>${item.redeemedBy}</strong> • Tocca a te onorarlo!`
                 : `Hai attivato questo coupon verso <strong>${item.owedBy}</strong>`}
             </div>
             ${scheduleHtml}
@@ -343,7 +406,7 @@ function render() {
             ${isOwedByMe
               ? `<button class="confirm-btn" onclick="completePending('${item.id}')">Segna come fatto ✓</button><span></span>`
               : `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                   <a href="${waHref}" target="_blank" rel="noopener" class="wa-btn">💬 Avvisa su WhatsApp</a>
+                   <a href="${waHref}" target="_blank" rel="noopener" class="wa-btn">💬 WhatsApp</a>
                    <span class="status-badge status-pending">In attesa</span>
                  </div>
                  <button class="cancel-link-btn" onclick="cancelPending('${item.id}')">Annulla</button>`}
@@ -392,21 +455,21 @@ function render() {
       statusHtml = `<span class="status-badge status-cool" data-expires="${lastUsed + cooldownMs}">⏳ ${formatRemaining(remainingMs)}</span>`;
       btnHtml = `<button class="redeem-btn" disabled>In ricarica</button>`;
     } else {
-      statusHtml = `<span class="status-badge status-ready">Disponibile</span>`;
-      btnHtml = `<button class="redeem-btn" onclick="openRedeemModal('${c.id}')">Riscatta</button>`;
+      statusHtml = `<span class="status-badge status-ready">Pronto all'uso</span>`;
+      btnHtml = `<button class="redeem-btn" onclick="openRedeemModal('${c.id}')">Usa Jolly</button>`;
     }
 
-    const expireLabel = Number(c.expireHours) > 0 ? `Scade in ${c.expireHours}h` : 'Nessuna scadenza';
+    const expireLabel = Number(c.expireHours) > 0 ? `Valido ${c.expireHours}h` : 'Senza scadenza';
 
     return `
-      <div class="coupon-card ${isCooldown ? 'cooldown' : ''}">
+      <div class="coupon-card ${isCooldown ? 'cooldown' : ''}" data-cat="${c.category || 'Generale'}">
         <div class="coupon-head">
           <div class="coupon-emoji">${c.emoji}</div>
           <div class="coupon-info">
             <span class="category-tag">${c.category || 'Generale'}</span>
             <div class="coupon-title">${c.title}</div>
             <div class="coupon-desc">${c.description || 'Nessuna descrizione aggiuntiva.'}</div>
-            <div class="coupon-rules">Ricarica: ${c.cooldownDays}g • ${expireLabel}</div>
+            <div class="coupon-rules">Ricarica ogni ${c.cooldownDays}g • ${expireLabel}</div>
           </div>
           <div class="card-actions-top">
             <button class="icon-btn" title="Modifica coupon" onclick="openEditModal('${c.id}')">✎</button>
@@ -547,7 +610,7 @@ function renderCalendar() {
   grid.innerHTML = cellsHtml;
 
   const selectedLabel = formatReadableDate(state.calSelectedDate, null);
-  document.getElementById('cal-selected-title').textContent = `Giorno: ${selectedLabel}`;
+  document.getElementById('cal-selected-title').textContent = `${selectedLabel}`;
 
   const selectedEvents = eventsByDate[state.calSelectedDate] || [];
   const listEl = document.getElementById('cal-day-events');
@@ -579,7 +642,7 @@ function renderCalendar() {
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             ${badgeHtml}
             ${canAccept
-              ? `<button type="button" class="confirm-btn" style="padding:5px 10px; font-size:12px;" onclick="acceptProposedDate('${ev.pendingId}')">Conferma data</button>`
+              ? `<button type="button" class="confirm-btn" style="padding:5px 10px; font-size:12px;" onclick="acceptProposedDate('${ev.pendingId}')">Conferma</button>`
               : ''}
           </div>
         </div>
@@ -622,7 +685,7 @@ window.openRedeemModal = function(couponId) {
   const c = state.db.coupons.find(item => item.id === couponId);
   if (!c) return;
 
-  document.getElementById('redeem-modal-heading').textContent = 'Riscatta & Proponi Data';
+  document.getElementById('redeem-modal-heading').textContent = 'Usa Jolly & Proponi Data';
   document.getElementById('redeem-coupon-preview').textContent = `${c.emoji} ${c.title}`;
   document.getElementById('redeem-coupon-preview').classList.remove('hidden');
   document.getElementById('r-coupon-select-group').classList.add('hidden');
@@ -632,7 +695,7 @@ window.openRedeemModal = function(couponId) {
   document.getElementById('r-date').value = toISODate(new Date());
   document.getElementById('r-time').value = '';
   document.getElementById('r-note').value = '';
-  document.getElementById('submit-redeem-btn').textContent = 'Attiva Coupon';
+  document.getElementById('submit-redeem-btn').textContent = 'Attiva Coupon 🎟️';
 
   redeemModal.classList.remove('hidden');
 };
@@ -644,7 +707,7 @@ function openRedeemFromCalendar(preselectedISO) {
     return;
   }
 
-  document.getElementById('redeem-modal-heading').textContent = 'Proponi Coupon nel Calendario';
+  document.getElementById('redeem-modal-heading').textContent = 'Proponi in Agenda';
   document.getElementById('redeem-coupon-preview').classList.add('hidden');
   document.getElementById('r-coupon-select-group').classList.remove('hidden');
 
@@ -656,7 +719,7 @@ function openRedeemFromCalendar(preselectedISO) {
   document.getElementById('r-date').value = preselectedISO || toISODate(new Date());
   document.getElementById('r-time').value = '';
   document.getElementById('r-note').value = '';
-  document.getElementById('submit-redeem-btn').textContent = 'Proponi Data & Attiva';
+  document.getElementById('submit-redeem-btn').textContent = 'Proponi & Attiva';
 
   redeemModal.classList.remove('hidden');
 }
@@ -665,7 +728,7 @@ window.openRescheduleModal = function(pendingId) {
   const item = state.db.pending.find(p => p.id === pendingId);
   if (!item) return;
 
-  document.getElementById('redeem-modal-heading').textContent = 'Fissa o Cambia Data';
+  document.getElementById('redeem-modal-heading').textContent = 'Fissa o Controproponi Data';
   document.getElementById('redeem-coupon-preview').textContent = `${item.emoji} ${item.title}`;
   document.getElementById('redeem-coupon-preview').classList.remove('hidden');
   document.getElementById('r-coupon-select-group').classList.add('hidden');
@@ -675,7 +738,7 @@ window.openRescheduleModal = function(pendingId) {
   document.getElementById('r-date').value = item.proposedDate || toISODate(new Date());
   document.getElementById('r-time').value = item.proposedTime || '';
   document.getElementById('r-note').value = item.note || '';
-  document.getElementById('submit-redeem-btn').textContent = 'Salva Data';
+  document.getElementById('submit-redeem-btn').textContent = 'Invia proposta';
 
   redeemModal.classList.remove('hidden');
 };
@@ -729,7 +792,7 @@ document.getElementById('redeem-form').addEventListener('submit', async (e) => {
         method: 'POST',
         body: JSON.stringify({ proposedDate, proposedTime, note, byUser: state.user })
       });
-      showToast('Data aggiornata nel calendario 📅');
+      showToast('Nuova data inviata 📅');
     } else {
       await api('/api/redeem', {
         method: 'POST',
@@ -821,7 +884,10 @@ window.openEditModal = function(couponId) {
   const c = state.db.coupons.find(item => item.id === couponId);
   if (!c) return;
   document.getElementById('e-id').value = c.id;
-  document.getElementById('e-emoji').value = c.emoji;
+  document.getElementById('e-emoji').value = c.emoji || '🎁';
+  document.getElementById('e-icon-picker').classList.add('hidden');
+  renderIconPicker('e');
+
   document.getElementById('e-title').value = c.title;
   document.getElementById('e-category').value = c.category || 'Generale';
   document.getElementById('e-desc').value = c.description || '';
@@ -834,6 +900,7 @@ window.openEditModal = function(couponId) {
 
 function closeEditModal() {
   editModal.classList.add('hidden');
+  document.getElementById('e-icon-picker').classList.add('hidden');
 }
 
 document.getElementById('close-edit-btn').addEventListener('click', closeEditModal);
@@ -886,9 +953,11 @@ document.getElementById('create-coupon-form').addEventListener('submit', async (
     });
     e.target.reset();
     document.getElementById('c-emoji').value = '🎁';
+    renderIconPicker('c');
+    document.getElementById('c-icon-picker').classList.add('hidden');
     document.getElementById('c-days').value = '14';
     document.getElementById('c-expire').value = '48';
-    showToast('Nuovo coupon creato!');
+    showToast('Nuovo coupon stampato! 🎟️');
     document.querySelector('.nav-btn[data-tab="coupons"]').click();
     await loadState();
   } catch (err) {
@@ -934,6 +1003,7 @@ setInterval(() => {
 async function initApp() {
   loginScreen.classList.add('hidden');
   appScreen.classList.remove('hidden');
+  renderIconPicker('c');
   await setupServiceWorker();
   await updatePushUI();
   await loadState();

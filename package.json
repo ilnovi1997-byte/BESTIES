@@ -1,7 +1,7 @@
 {
   "name": "besties-coupons",
-  "version": "1.4.0",
-  "description": "App coupon virtuali a ricarica per Alessio e Federica con PWA Web Push e tasto WhatsApp",
+  "version": "1.6.0",
+  "description": "App coupon virtuali a ricarica per Alessio e Federica - Besties Edition",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

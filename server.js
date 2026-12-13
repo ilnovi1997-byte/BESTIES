@@ -323,7 +323,6 @@ app.post('/api/push/test', authMiddleware, async (req, res) => {
 app.get('/api/state', authMiddleware, async (req, res) => {
   try {
     const db = await readDB();
-    // Non esponiamo la chiave privata VAPID al client
     const { vapidKeys, ...safeDb } = db;
     res.json(safeDb);
   } catch (err) {

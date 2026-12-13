@@ -1,11 +1,11 @@
 {
-  "name": "Alessio & Federica • Coupon",
-  "short_name": "Besties Coupon",
+  "name": "Alessio & Federica • Besties Club",
+  "short_name": "Besties Pass",
   "description": "Portafoglio coupon condiviso a ricarica per Alessio e Federica",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f3f2ee",
-  "theme_color": "#2c3531",
+  "background_color": "#fbf7f2",
+  "theme_color": "#e06d53",
   "icons": [
     {
       "src": "/icon.svg",

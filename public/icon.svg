@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#2c3531"/>
-  <rect x="86" y="156" width="340" height="200" rx="28" fill="#f3f2ee"/>
-  <circle cx="86" cy="256" r="26" fill="#2c3531"/>
-  <circle cx="426" cy="256" r="26" fill="#2c3531"/>
-  <line x1="185" y1="176" x2="185" y2="336" stroke="#2c3531" stroke-width="8" stroke-dasharray="14 12"/>
-  <text x="295" y="275" font-family="sans-serif" font-size="72" font-weight="bold" fill="#2c3531" text-anchor="middle">A&amp;F</text>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2846b"/>
+      <stop offset="100%" stop-color="#d45d43"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bgGrad)"/>
+  <rect x="78" y="156" width="356" height="200" rx="30" fill="#fffdf9"/>
+  <circle cx="78" cy="256" r="26" fill="#e37158"/>
+  <circle cx="434" cy="256" r="26" fill="#db644a"/>
+  <line x1="184" y1="176" x2="184" y2="336" stroke="#e06d53" stroke-width="7" stroke-dasharray="14 12"/>
+  <text x="132" y="274" font-size="52" text-anchor="middle">🎟️</text>
+  <text x="305" y="274" font-family="sans-serif" font-size="68" font-weight="800" fill="#231f20" text-anchor="middle">A&amp;F</text>
 </svg>

@@ -3,34 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#2c3531" />
+  <meta name="theme-color" content="#e06d53" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Besties Coupon" />
+  <meta name="apple-mobile-web-app-title" content="Besties Pass" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <title>Alessio & Federica • Coupon</title>
+  <title>Alessio & Federica • Besties Pass</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <!-- LOGIN SCREEN -->
   <div id="login-screen" class="screen">
     <div class="login-card">
-      <div class="badge-top">EDIZIONE PRIVATA</div>
-      <h1>Alessio & Federica</h1>
-      <p class="subtitle">Portafoglio coupon condiviso a ricarica</p>
-
-      <div class="form-group">
-        <label for="pin-input">PIN di accesso</label>
-        <input type="password" id="pin-input" inputmode="numeric" maxlength="8" placeholder="Inserisci PIN" />
+      <div class="ticket-perforation-top">
+        <span class="badge-top">✨ BESTIES CLUB • VIP PASS</span>
+        <span class="ticket-serial">N° 002</span>
       </div>
 
+      <div class="duo-avatars">
+        <div class="avatar-bubble avatar-a">A</div>
+        <div class="avatar-heart">✦</div>
+        <div class="avatar-bubble avatar-f">F</div>
+      </div>
+
+      <h1 class="display-title">Alessio & Federica</h1>
+      <p class="subtitle">Il vostro portafoglio condiviso di favori, jolly e sfide a ricarica.</p>
+
+      <div class="ticket-divider"></div>
+
       <div class="form-group">
-        <label>Chi sta accedendo?</label>
+        <label for="pin-input">Codice segreto (PIN)</label>
+        <input type="password" id="pin-input" inputmode="numeric" maxlength="8" placeholder="••••" />
+      </div>
+
+      <div class="form-group" style="margin-bottom: 4px;">
+        <label>Chi sta entrando?</label>
         <div class="user-selector">
-          <button type="button" class="user-btn" data-user="Alessio">Sono Alessio</button>
-          <button type="button" class="user-btn" data-user="Federica">Sono Federica</button>
+          <button type="button" class="user-btn user-btn-a" data-user="Alessio">
+            <span class="btn-avatar">A</span>
+            <span>Alessio</span>
+          </button>
+          <button type="button" class="user-btn user-btn-f" data-user="Federica">
+            <span class="btn-avatar">F</span>
+            <span>Federica</span>
+          </button>
         </div>
       </div>
 
@@ -41,13 +62,16 @@
   <!-- MAIN APP SCREEN -->
   <div id="app-screen" class="screen hidden">
     <header class="topbar">
-      <div>
-        <span class="topbar-label">Profilo attivo</span>
-        <h2 id="greeting-title">Ciao!</h2>
+      <div class="topbar-user">
+        <div id="active-avatar" class="active-avatar">A</div>
+        <div>
+          <span class="topbar-label">Besties Pass</span>
+          <h2 id="greeting-title" class="display-title-sm">Ciao!</h2>
+        </div>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button id="push-toggle-btn" class="ghost-btn" title="Attiva notifiche sul dispositivo">🔔 Attiva notifiche</button>
-        <button id="switch-user-btn" class="ghost-btn" title="Cambia utente">Esci</button>
+      <div class="topbar-actions">
+        <button id="push-toggle-btn" class="ghost-btn" title="Attiva notifiche sul dispositivo">🔔 Notifiche</button>
+        <button id="switch-user-btn" class="ghost-btn" title="Cambia profilo">Cambia</button>
       </div>
     </header>
 
@@ -61,7 +85,10 @@
       <!-- PENDING BANNER -->
       <section id="pending-section" class="pending-box hidden">
         <div class="section-header-inline">
-          <h3>In sospeso & Proposte</h3>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:18px;">⚡</span>
+            <h3>In gioco & Proposte</h3>
+          </div>
           <span id="pending-count" class="pill-warn">0</span>
         </div>
         <div id="pending-list" class="stack-list"></div>
@@ -69,9 +96,12 @@
 
       <!-- TAB 1: COUPONS -->
       <section id="tab-coupons" class="tab-panel active">
-        <div class="section-header-inline">
-          <h3>I tuoi Coupon</h3>
-          <span class="muted-small" id="available-summary"></span>
+        <div class="wallet-hero">
+          <div>
+            <span class="wallet-kicker">IL TUO PORTAFOGLIO</span>
+            <h3 class="display-title-md">Coupon & Jolly</h3>
+          </div>
+          <div class="wallet-counter-pill" id="available-summary">0/0 pronti</div>
         </div>
 
         <div id="category-filters" class="filter-bar"></div>
@@ -83,7 +113,7 @@
         <div class="card calendar-card">
           <div class="cal-header">
             <button type="button" id="cal-prev-btn" class="icon-btn" title="Mese precedente">‹</button>
-            <h3 id="cal-month-title" style="text-transform: capitalize;">Mese Anno</h3>
+            <h3 id="cal-month-title" class="display-title-sm" style="text-transform: capitalize;">Mese Anno</h3>
             <button type="button" id="cal-next-btn" class="icon-btn" title="Mese successivo">›</button>
           </div>
 
@@ -93,15 +123,15 @@
           <div id="cal-days-grid" class="cal-days-grid"></div>
 
           <div class="cal-legend">
-            <span><i class="dot dot-proposed"></i> Proposta / In sospeso</span>
-            <span><i class="dot dot-accepted"></i> Data confermata</span>
-            <span><i class="dot dot-done"></i> Completato</span>
+            <span><i class="dot dot-proposed"></i> Proposta</span>
+            <span><i class="dot dot-accepted"></i> Confermata</span>
+            <span><i class="dot dot-done"></i> Completata</span>
           </div>
         </div>
 
         <div class="section-header-inline" style="margin-top: 18px;">
           <h3 id="cal-selected-title">Eventi del giorno</h3>
-          <button type="button" id="cal-propose-day-btn" class="ghost-btn" style="font-size: 12px;">+ Proponi per questo giorno</button>
+          <button type="button" id="cal-propose-day-btn" class="accent-pill-btn">+ Proponi</button>
         </div>
         <div id="cal-day-events" class="stack-list"></div>
       </section>
@@ -109,19 +139,26 @@
       <!-- TAB 3: CREATE -->
       <section id="tab-create" class="tab-panel hidden">
         <div class="card">
-          <h3>Nuovo Coupon Personalizzato</h3>
-          <p class="muted-small" style="margin-bottom: 14px;">Configura categoria, tempi di ricarica e scadenza dopo l'attivazione.</p>
+          <span class="wallet-kicker">CREA UN NUOVO BUONO</span>
+          <h3 class="display-title-md" style="margin-bottom: 4px;">Nuovo Coupon</h3>
+          <p class="muted-small" style="margin-bottom: 16px;">Inventa una nuova regola, un favore o un premio personalizzato.</p>
           <form id="create-coupon-form">
             <div class="row-2">
-              <div class="form-group" style="flex: 0 0 80px;">
+              <div class="form-group" style="flex: 0 0 92px;">
                 <label for="c-emoji">Icona</label>
-                <input type="text" id="c-emoji" value="🎁" maxlength="4" />
+                <button type="button" id="c-emoji-trigger" class="emoji-trigger-btn" title="Scegli icona">
+                  <span id="c-emoji-preview">🎁</span>
+                  <span class="emoji-caret">▾</span>
+                </button>
+                <input type="hidden" id="c-emoji" value="🎁" />
               </div>
               <div class="form-group" style="flex: 1;">
                 <label for="c-title">Titolo del coupon *</label>
                 <input type="text" id="c-title" placeholder="Es. Massaggio spalle 10 min" required />
               </div>
             </div>
+
+            <div id="c-icon-picker" class="icon-picker-box hidden"></div>
 
             <div class="form-group">
               <label for="c-category">Categoria</label>
@@ -153,40 +190,55 @@
             <div class="form-group">
               <label for="c-assigned">Chi può usarlo?</label>
               <select id="c-assigned">
-                <option value="both">Entrambi</option>
+                <option value="both">Entrambi (Alessio & Federica)</option>
                 <option value="Alessio">Solo Alessio</option>
                 <option value="Federica">Solo Federica</option>
               </select>
             </div>
 
-            <button type="submit" class="primary-btn">Aggiungi Coupon</button>
+            <button type="submit" class="primary-btn">Stampa Coupon 🎟️</button>
           </form>
         </div>
       </section>
 
       <!-- TAB 4: HISTORY -->
       <section id="tab-history" class="tab-panel hidden">
-        <div class="stats-row">
-          <div class="stat-box">
-            <span class="stat-num" id="stat-alessio">0</span>
-            <span class="stat-label">Onorati ad Alessio</span>
+        <div class="scoreboard-card">
+          <div class="score-side">
+            <div class="score-avatar avatar-a">A</div>
+            <span class="score-num" id="stat-alessio">0</span>
+            <span class="score-label">Usati da Alessio</span>
           </div>
-          <div class="stat-box">
-            <span class="stat-num" id="stat-federica">0</span>
-            <span class="stat-label">Onorati a Federica</span>
+          <div class="score-vs">VS</div>
+          <div class="score-side">
+            <div class="score-avatar avatar-f">F</div>
+            <span class="score-num" id="stat-federica">0</span>
+            <span class="score-label">Usati da Federica</span>
           </div>
         </div>
 
-        <h3 style="margin: 18px 0 10px;">Cronologia riscatti & scadenze</h3>
+        <h3 class="display-title-sm" style="margin: 20px 0 12px;">Album dei riscatti</h3>
         <div id="history-list" class="stack-list"></div>
       </section>
     </main>
 
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="coupons">Coupon</button>
-      <button class="nav-btn" data-tab="calendar">Calendario</button>
-      <button class="nav-btn" data-tab="create">+ Nuovo</button>
-      <button class="nav-btn" data-tab="history">Storico</button>
+      <button class="nav-btn active" data-tab="coupons">
+        <span class="nav-ico">🎟️</span>
+        <span>Coupon</span>
+      </button>
+      <button class="nav-btn" data-tab="calendar">
+        <span class="nav-ico">📅</span>
+        <span>Agenda</span>
+      </button>
+      <button class="nav-btn" data-tab="create">
+        <span class="nav-ico">✨</span>
+        <span>Nuovo</span>
+      </button>
+      <button class="nav-btn" data-tab="history">
+        <span class="nav-ico">🏆</span>
+        <span>Storico</span>
+      </button>
     </nav>
   </div>
 
@@ -194,10 +246,10 @@
   <div id="redeem-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="section-header-inline">
-        <h3 id="redeem-modal-heading">Riscatta Coupon</h3>
+        <h3 id="redeem-modal-heading" class="display-title-sm">Riscatta Coupon</h3>
         <button type="button" id="close-redeem-btn" class="icon-btn">✕</button>
       </div>
-      <p id="redeem-coupon-preview" class="muted-small" style="margin-bottom: 14px;"></p>
+      <p id="redeem-coupon-preview" class="preview-pill hidden"></p>
 
       <form id="redeem-form">
         <input type="hidden" id="r-coupon-id" />
@@ -210,11 +262,11 @@
 
         <div class="row-2">
           <div class="form-group" style="flex: 1.3;">
-            <label for="r-date">Data proposta (opzionale)</label>
+            <label for="r-date">Data proposta</label>
             <input type="date" id="r-date" />
           </div>
           <div class="form-group" style="flex: 1;">
-            <label for="r-time">Ora (opzionale)</label>
+            <label for="r-time">Ora</label>
             <input type="time" id="r-time" />
           </div>
         </div>
@@ -222,13 +274,13 @@
         <div class="quick-dates">
           <button type="button" class="chip-btn" data-offset="0">Oggi</button>
           <button type="button" class="chip-btn" data-offset="1">Domani</button>
-          <button type="button" class="chip-btn" data-offset="weekend">Questo weekend</button>
+          <button type="button" class="chip-btn" data-offset="weekend">Weekend</button>
           <button type="button" class="chip-btn" data-offset="clear">Senza data</button>
         </div>
 
         <div class="form-group" style="margin-top: 12px;">
-          <label for="r-note">Messaggio / Dettagli (opzionale)</label>
-          <input type="text" id="r-note" placeholder="Es. Cena alle 20:30 al posto solito?" />
+          <label for="r-note">Messaggio per l'altro (opzionale)</label>
+          <input type="text" id="r-note" placeholder="Es. Aperitivo alle 19:30?" />
         </div>
 
         <div class="row-2" style="margin-top: 14px;">
@@ -243,21 +295,27 @@
   <div id="edit-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="section-header-inline">
-        <h3>Modifica Coupon</h3>
+        <h3 class="display-title-sm">Modifica Coupon</h3>
         <button type="button" id="close-edit-btn" class="icon-btn">✕</button>
       </div>
       <form id="edit-coupon-form">
         <input type="hidden" id="e-id" />
         <div class="row-2">
-          <div class="form-group" style="flex: 0 0 80px;">
+          <div class="form-group" style="flex: 0 0 92px;">
             <label for="e-emoji">Icona</label>
-            <input type="text" id="e-emoji" maxlength="4" />
+            <button type="button" id="e-emoji-trigger" class="emoji-trigger-btn" title="Scegli icona">
+              <span id="e-emoji-preview">🎁</span>
+              <span class="emoji-caret">▾</span>
+            </button>
+            <input type="hidden" id="e-emoji" />
           </div>
           <div class="form-group" style="flex: 1;">
             <label for="e-title">Titolo *</label>
             <input type="text" id="e-title" required />
           </div>
         </div>
+
+        <div id="e-icon-picker" class="icon-picker-box hidden"></div>
 
         <div class="form-group">
           <label for="e-category">Categoria</label>

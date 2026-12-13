@@ -7,7 +7,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'Besties Coupon', body: 'Nuovo aggiornamento!', url: '/' };
+  let data = { title: 'Besties Pass', body: 'Nuovo aggiornamento!', url: '/' };
   if (event.data) {
     try {
       data = { ...data, ...event.data.json() };
